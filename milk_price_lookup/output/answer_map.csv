@@ -1,0 +1,25 @@
+scheme,question,answer,maps_to,note_shown
+proposed,Q5b size (draft wording),One gallon (128 fluid oz),gallon,
+proposed,Q5b size (draft wording),Half gallon (64 fluid oz),half_gallon,
+proposed,Q5b size (draft wording),Quart (32 fluid oz),quart,
+proposed,Q5b size (draft wording),A different size,half_gallon,"Public price data are not available for that size, so we show the price of a half gallon."
+proposed,Q5b size (draft wording),Do not have a particular size in mind or do not remember,gallon,
+proposed,type (proposed split of Q5c),Regular (not organic),conventional,
+proposed,type (proposed split of Q5c),Organic,organic,
+proposed,type (proposed split of Q5c),Lactose-free,conventional whole gallon (overrides size & fat),"Public price data are not available for lactose-free milk, so we show the price of regular whole milk."
+proposed,type (proposed split of Q5c),"Plant-based (e.g., oat, almond, soy)",conventional whole gallon (overrides size & fat),"Public price data are not available for plant-based milk, so we show the price of regular whole milk."
+proposed,type (proposed split of Q5c),Other,conventional whole gallon (overrides size & fat),"Public price data are not available for that type of milk, so we show the price of regular whole milk."
+proposed,type (proposed split of Q5c),Do not know,conventional whole gallon (overrides size & fat),
+proposed,fat (proposed split of Q5c),Whole,whole,
+proposed,fat (proposed split of Q5c),2% reduced fat,2pct,
+proposed,fat (proposed split of Q5c),1% low fat,1pct,
+proposed,fat (proposed split of Q5c),Fat-free (skim),skim,
+proposed,fat (proposed split of Q5c),Do not know,whole,
+draft_Q5c (if not changed),Q5c as drafted (single choice),organic,organic whole,
+draft_Q5c (if not changed),Q5c as drafted (single choice),lactose-free,conventional whole gallon (overrides size),"Public price data are not available for lactose-free milk, so we show the price of regular whole milk."
+draft_Q5c (if not changed),Q5c as drafted (single choice),reduced fat,conventional 2pct,
+draft_Q5c (if not changed),Q5c as drafted (single choice),Do not have a particular size in mind or do not remember,conventional whole,
+proposed,brand (proposed new question),"Store brand (e.g., Great Value, Kroger, Kirkland)","store (AMS / (1 + premium) in cities where AMS looks like a name-brand price; premium by size: gallon +33%, half_gallon +40%, quart +22%); conventional milk only, organic is never adjusted",
+proposed,brand (proposed new question),"Name brand (e.g., a dairy's own brand)","name (AMS x (1 + premium), except where AMS already looks like a name-brand price; premium by size: gallon +33%, half_gallon +40%, quart +22%); conventional milk only, organic is never adjusted",
+proposed,brand (proposed new question),Do not know,"any (AMS price as published, no adjustment); conventional milk only, organic is never adjusted",
+both,does not buy milk (no question in draft),non-buyer,conventional whole gallon,Here is the price of a gallon of regular whole milk.
