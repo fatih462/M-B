@@ -12,7 +12,7 @@ For a treated respondent, the platform takes:
 
 - the respondent's **3-digit ZIP** (ZIP3),
 - the **reference month** (fielding month − 12),
-- their answers on the **size**, **type** and **fat content** of the milk they usually buy.
+- their answers on the **size**, **type**, **fat content** and **brand** (store brand or name brand) of the milk they usually buy.
 
 From these it returns:
 
@@ -20,15 +20,15 @@ From these it returns:
 - a **display sentence** that says exactly what the number is: product, place, month and source,
 - a **source label** and **area id**, to be stored with the response.
 
-The lookup chain is ZIP3 → area → product cell (size × type × fat) → price + label.
+The lookup chain is ZIP3 → area → product cell (size × type × fat × brand) → price + label.
 
 | | |
 |---|---|
 | Reference months built | Jan, Feb, Mar, Apr 2026 (pilot fielded Jan–Apr 2027) |
-| Product cells | gallon, half gallon × conventional, organic × whole, 2% (8 cells) |
+| Product cells | gallon, half gallon × conventional, organic × whole, 2% × store brand, name brand (16 cells) |
 | Areas | 30 AMS cities, 4 Census-region averages, 1 national average, 6 PA milk marketing areas |
 | ZIP3s | 891, covering the 50 states and DC |
-| Completeness | 28,544 required keys, 0 missing |
+| Completeness | 57,088 required keys, 0 missing |
 | Population on an AMS city price | 49.5% |
 | Population on a Census-region average | 48.6% (conventional), 49.8% (organic) |
 | Population on the PA minimum | 1.2% (conventional) |
@@ -118,6 +118,57 @@ The same ratio is applied to whole and 2% milk. The weekly report does not split
 - **Organic premium:** 2 × organic half gallon / conventional gallon has a median of 2.86 across cities (range 2.19–3.96). It exceeds 3.5 in the cheapest conventional cities (`check_plausibility`): organic prices are similar everywhere, while conventional prices are very low there.
 
 **Weakness: ad prices are sale prices.** We use them only for ratios, as instructed, but the size mix of promotions may differ from shelf prices. The ratio is also multiplicative, so in very cheap cities it produces very cheap half gallons. Detroit's half gallon comes out at $1.47, whereas half-gallon prices probably have a floor. An additive or PA-style cost structure would avoid this, but we have no shelf data to estimate it.
+
+---
+
+## 6a. Name-brand premium
+
+**Why.** AMS prices "the most common brand, based on shelf space" at the three largest chains. At large chains that is usually the store brand: store brands hold 73% of milk sales in NielsenIQ data for California (2006–23) and a 62% unit share in a 2025/26 point-of-sale sample. Name-brand buyers therefore pay noticeably more than the AMS number. We ask for brand (store brand / name brand / don't know) and add a premium for name-brand buyers of conventional milk.
+
+**Evidence** (also in the `brand_premium` sheet):
+
+| Source | Store brand | Name brand | Premium |
+|---|---|---|---|
+| Racket, Minneapolis shelf check, 25 Oct 2025, same store, whole gallon, same bottling plant | Cub Foods $3.39 | Kemps Select $4.79 | +41% |
+| same check | Hy-Vee $3.99 | Kemps Select $4.95 | +24% |
+| CPG Scout, point-of-sale data, 46 supermarkets, 52 weeks (2025/26) | $2.49 / half gallon | $3.29 | +32% |
+| UConn, Connecticut, Stop & Shop (2003) | $2.99 / gallon | Hood $3.69 | +23% |
+
+**Chosen premium: +30%** (the middle of +23% to +41%), applied multiplicatively, so the same percentage holds for gallons and half gallons. At the median AMS price ($3.60) this is about +$1.10 a gallon.
+
+*Why not the "+$2" first suggested:* no source supports a gap that large, except comparisons against deep-discount labels (ALDI's $2.16 vs Kemps' $4.95).
+
+*Why a percentage rather than dollars:* the evidence covers both sizes and a range of price levels, and a percentage fits all of them better.
+
+**Indirect check.** The BLS average price covers all brands. If AMS prices the store brand, store brands hold about 70% of sales and name brands cost 30% more, then AMS / BLS should be about 1 / (0.7 + 0.3 × 1.3) ≈ 0.92. The observed national ratio in Jan–Apr 2026 is 0.90–0.91.
+
+**Guard against double counting.** In some cities the most common brand by shelf space is probably a name brand. We treat a city's AMS price as already a name-brand price if its ratio to the BLS all-brand average (BLS region where published, else US; averaged over the reference months) exceeds **1.05**. That is the midpoint between the ratio expected for a store-brand price (about 0.92) and for a name-brand price (about 1.19).
+
+- **No premium is added in 8 cities:** Chicago, Philadelphia, Kansas City, Pittsburgh, Hartford, Milwaukee, New Orleans and Minneapolis.
+- **Minneapolis confirms the rule:** AMS shows $4.45–4.92, which matches Kemps (name brand) shelf prices in the Racket check ($4.79–4.95), while Twin Cities store brands cost $2.16–3.99.
+- In these cities name-brand buyers see the plain AMS price, with no "name-brand" wording. Store-brand buyers there see a number that is probably a name-brand price, i.e. too high for them (see section 13).
+
+**Regional and national averages** are averages of the city name-brand prices (premium where applied, none in the 8 cities).
+
+**PA minimum + 30%** for name-brand buyers in PA marketing areas. The minimum is close to the store-brand price (Pittsburgh's AMS price is within 1–4% of it).
+
+**Organic: no premium.** None of the evidence covers organic milk, and the most common organic brand by shelf space is often a national brand.
+
+**Wording.** "Based on U.S. Department of Agriculture (USDA) data and typical price differences between store brands and name brands, we estimate that the average price of a gallon of name-brand regular (non-organic) whole milk at large supermarket chains in the Atlanta area around January 2026 was about $4.02." The word "estimate" and the stated basis keep it truthful.
+
+**Brand answers:**
+
+| Answer | Mapped to |
+|---|---|
+| Store brand | store |
+| Name brand | name (premium only for conventional milk) |
+| Don't know | store (the AMS number as published, the most common brand) |
+
+**Weaknesses.**
+
+- The evidence is a handful of comparisons, two of them from a single Minneapolis shelf check, and one 2003 study.
+- The true gap varies by city, chain and brand (regional dairy vs premium brands).
+- The 1.05 cut-off is a judgment call: a high-cost city with a genuinely expensive store brand (e.g. New York, ratio 1.045) sits right at the line.
 
 ---
 
@@ -268,9 +319,10 @@ Showing **both** the reference-month and the current-month area price (same sour
    - Fat level (whole / 2% / 1% / skim) is not asked, and organic plus reduced fat cannot both be chosen.
    - Its "don't know" option says "size" instead of "type".
    - We need separate **type** (regular, organic, lactose-free, plant-based, other, don't know) and **fat** (whole, 2%, 1%, skim, don't know) answers.
-3. **Non-buyers.** Nothing identifies respondents who do not buy milk. An "I do not buy milk" option in Q5 would trigger the default product.
-4. **Month in Q6b.** Q6b hard-codes "around Dec 2025". It must match the reference month shown in the treatment (fielding month − 12, so January–April 2026).
-5. **Arms.** The price-correction draft is annotated "[6 group treatment on Recall Bias]", whereas the pilot has two arms (Control, Treatment). This is presumably a leftover from the recall-bias questionnaire.
+3. **Brand.** A question asking whether the milk is a **store brand** or a **name brand** (with "don't know") is needed for the name-brand premium (section 6a).
+4. **Non-buyers.** Nothing identifies respondents who do not buy milk. An "I do not buy milk" option in Q5 would trigger the default product.
+5. **Month in Q6b.** Q6b hard-codes "around Dec 2025". It must match the reference month shown in the treatment (fielding month − 12, so January–April 2026).
+6. **Arms.** The price-correction draft is annotated "[6 group treatment on Recall Bias]", whereas the pilot has two arms (Control, Treatment). This is presumably a leftover from the recall-bias questionnaire.
 
 The store question (Q5a) is not used for pricing: no public data give past store-level prices.
 
@@ -286,7 +338,8 @@ The store question (Q5a) is not used for pricing: no public data give past store
 6. **Revisions.** AMS republishes the current year's table monthly. Re-run before fielding and compare.
 7. **PA respondents see a different kind of number** (a legal minimum, not an average). It is close to AMS prices in Philadelphia and Pittsburgh, and the text is explicit about it.
 8. **Alaska and Hawaii** have no usable price. We recommend exclusion.
-9. **ZIP3 boundaries** can straddle states and price markets. Each ZIP3 is assigned its majority-population state and a single centroid.
+9. **Name-brand premium** (section 6a). It is a single +30% based on a few comparisons. In the 8 cities where AMS already looks like a name-brand price, store-brand buyers see a number that is probably too high for them. A symmetric fix (showing them AMS ÷ 1.3) is possible but not implemented, because it would replace a published number with a constructed one.
+10. **ZIP3 boundaries** can straddle states and price markets. Each ZIP3 is assigned its majority-population state and a single centroid.
 
 ---
 

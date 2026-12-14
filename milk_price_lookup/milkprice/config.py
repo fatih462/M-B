@@ -110,6 +110,16 @@ RATIO_WEEKS = 26
 # Archive pages are read back to this date (enough for the stability check).
 WEEKLY_START = "2023-07-01"
 
+# ---------------------------------------------------------------- name-brand premium
+# Name-brand conventional milk = store-brand price x (1 + BRAND_PREMIUM). Evidence (methods note,
+# section 6a): same-store shelf gaps of +24% and +41% (Minneapolis, Oct 2025), +32% in scanner data
+# from 46 supermarkets (half gallons), +23% (Connecticut, 2003). Not applied to organic milk.
+BRAND_PREMIUM = 0.30
+# AMS prices the 'most common brand (by shelf space)'. Where the AMS city price is already this
+# far above the BLS all-brand average, it is probably a name-brand price and no premium is added.
+# 1.05 = midpoint between the ratio expected for a store-brand price (~0.92) and a name-brand price (~1.19).
+BRAND_SKIP_RATIO = 1.05
+
 # ---------------------------------------------------------------- checks
 FLAG_AMS_VS_BLS = 0.25      # |city / BLS benchmark - 1| above this is flagged
 FLAG_MOM_JUMP = 0.15        # raw month-to-month city change above this is flagged

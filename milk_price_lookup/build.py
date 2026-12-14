@@ -62,7 +62,14 @@ def load_sources():
 
 TEST_CASES = [
     # (label, zip, answers)
-    ("Atlanta, standard case", "30303", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole")),
+    ("Atlanta, standard case (store brand)", "30303", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Store brand (e.g., Great Value, Kroger, Kirkland)")),
+    ("Atlanta, name brand -> +30%", "30303", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Atlanta, name brand half gallon -> size ratio + premium", "30303", dict(size_ans="Half gallon (64 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Chicago, name brand (AMS already above BLS -> no premium)", "60614", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Los Angeles, name brand -> West average of city name-brand prices", "90012", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Harrisburg PA, name brand -> PA minimum + premium", "17101", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Boston, organic name brand (no premium for organic)", "02116", dict(size_ans="Half gallon (64 fluid oz)", type_ans="Organic", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Denver, brand don't know -> store", "80202", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="2% reduced fat", brand_ans="Do not know")),
     ("Atlanta, half gallon -> size ratio", "30303", dict(size_ans="Half gallon (64 fluid oz)", type_ans="Regular (not organic)", fat_ans="2% reduced fat")),
     ("NYC, quart organic 2%", "10001", dict(size_ans="Quart (32 fluid oz)", type_ans="Organic", fat_ans="2% reduced fat")),
     ("Cambridge MA, organic gallon -> size ratio", "02139", dict(size_ans="One gallon (128 fluid oz)", type_ans="Organic", fat_ans="Whole")),
@@ -98,6 +105,28 @@ def test_cases(zip3, prices, ref):
     return pd.DataFrame(rows)
 
 
+BRAND_EVIDENCE = pd.DataFrame([
+    dict(source="Racket (Minneapolis), shelf check 25 Oct 2025, same store, whole gallon, same bottling plant",
+         store_brand="Cub Foods store brand $3.39", name_brand="Kemps Select at Cub $4.79", premium="+41% (+$1.40)",
+         url="https://racketmn.com/its-all-the-same-milk"),
+    dict(source="Racket (Minneapolis), same check", store_brand="Hy-Vee store brand $3.99",
+         name_brand="Kemps Select at Hy-Vee $4.95", premium="+24% (+$0.96)", url="https://racketmn.com/its-all-the-same-milk"),
+    dict(source="CPG Scout, point-of-sale data, 46 supermarkets (4 independent grocers), 52 weeks, undated (2025/26)",
+         store_brand="$2.49 per half gallon", name_brand="$3.29 (leading national brand)", premium="+32% (+$0.80/half gal)",
+         url="https://www.cpgscout.ai/blog/private-label-grocery-trends"),
+    dict(source="UConn, Connecticut fair milk pricing analysis (2003), Stop & Shop", store_brand="$2.99 gallon",
+         name_brand="Hood $3.69 gallon", premium="+23% (+$0.70)",
+         url="https://are.uconn.edu/wp-content/uploads/sites/2327/2020/03/Further-Thoughts-on-CT-Fair-Milk-Pricing-Law.pdf"),
+    dict(source="Indirect check: AMS 2026 national avg / BLS all-brand avg, Jan-Apr 2026", store_brand="",
+         name_brand="", premium="observed 0.90-0.91; predicted 0.92 if AMS = store brand, 70% store-brand share, +30%",
+         url=""),
+    dict(source="Store-brand share of milk sales: 72.9% (NielsenIQ, California 2006-2023); 62% unit share (CPG Scout)",
+         store_brand="", name_brand="", premium="",
+         url="https://ageconsearch.umn.edu/record/360962"),
+    dict(source="CHOSEN: +30% (midpoint of +23% to +41%), conventional milk only", store_brand="", name_brand="",
+         premium=f"{C.BRAND_PREMIUM:+.0%}", url=""),
+])
+
 README = [
     ("Milk-price lookup for the pilot information treatment", ""),
     ("Built", None),
@@ -107,17 +136,20 @@ README = [
      "Jan-2026 AMS method break, so January 2026 = average of Jan and Feb 2026. PA minimum prices use the full centred window."),
     ("Units", "US dollars per container (gallon = 128 fl oz; half gallon = 64 fl oz), rounded to cents for display. "
               "Column price_unrounded keeps full precision."),
-    ("How to use at survey time", "1) zip3 = first 3 digits of ZIP. 2) Map answers to size/type/fat with sheet answer_map. "
+    ("How to use at survey time", "1) zip3 = first 3 digits of ZIP. 2) Map answers to size/type/fat/brand with sheet answer_map. "
      "3) area = zip3_to_area.area_organic if type = organic else area_conventional (ZIP3 not in table -> NAT:US). "
-     "4) key = area|ref_month|size|type|fat -> sheet prices. 5) Text shown = answer note (answer_map.note_shown, may be empty) "
+     "4) key = area|ref_month|size|type|fat|brand -> sheet prices. 5) Text shown = answer note (answer_map.note_shown, may be empty) "
      "+ prices.display_label. 6) Store price, area_id, source_label, ref_month, lookup_key with the respondent."),
     ("Sheets", ""),
     ("  README", "this sheet"),
     ("  zip3_to_area", "ZIP3, state, population-weighted centroid, nearest AMS city and distance, assigned area for conventional "
                        "and organic milk, source type, flags."),
     ("  areas", "list of area ids with their kind and members"),
-    ("  prices", "area x reference month x size x type x fat -> price, source label, display label (the treatment sentence)."),
+    ("  prices", "area x reference month x size x type x fat x brand -> price, source label, display label (the treatment "
+                 "sentence). brand = store (the AMS 'most common brand' price) or name (store x 1.30, conventional only)."),
     ("  answer_map", "survey answer -> product cell, and the disclosure note shown when we substitute."),
+    ("  brand_premium", "evidence for the +30% name-brand premium, and which AMS cities get no premium because their price "
+                        "is already above the BLS all-brand average (probably already a name-brand price)."),
     ("  size_ratios", "ratios used to fill conventional half gallon and organic gallon, with the weekly data behind them; "
                       "ratio_stability: same ratio by half-year; ratio_weeks_used: which weekly reports entered each ratio."),
     ("  raw_ams", "AMS 3356 monthly city prices 2024-2026 (as downloaded). Conventional: $/gallon; organic: $/half gallon."),
@@ -169,7 +201,8 @@ def main():
     ratios, ratio_weeks = P.size_ratios(weekly)
     stab = P.ratio_stability(weekly)
     pa_s = P.smooth_pa(pa)
-    prices = P.build(ams_s, ratios, pa_s, cities)
+    brand_tbl = P.brand_skip_cities(ams_s, bls, cities)
+    prices = P.build(ams_s, ratios, pa_s, cities, brand_tbl)
 
     log("checks ...")
     comp, comp_missing = K.completeness(zip3, prices)
@@ -201,6 +234,8 @@ def main():
         "areas": areas,
         "prices": prices.sort_values(["area_kind", "area_id", "ref_month", "type", "size", "fat"]),
         "answer_map": A.answer_map_table(),
+        "brand_premium": pd.concat([BRAND_EVIDENCE, pd.DataFrame([{}]),
+                                    brand_tbl.rename(columns={"ratio": "ams_over_bls_mean"})], ignore_index=True),
         "size_ratios": ratios,
         "ratio_stability": stab,
         "ratio_weeks_used": ratio_weeks,
@@ -223,7 +258,7 @@ def main():
     write_workbook(C.OUTPUT / "milk_price_lookup.xlsx", sheets)
 
     # flat files for the survey platform
-    keep = ["key", "area_id", "ref_month", "size", "type", "fat", "price", "source_label", "display_label"]
+    keep = ["key", "area_id", "ref_month", "size", "type", "fat", "brand", "price", "source_label", "display_label"]
     prices[keep].to_csv(C.OUTPUT / "lookup_prices.csv", index=False)
     zip3[["zip3", "state", "area_conventional", "area_organic", "source_conventional", "source_organic", "flag"]].to_csv(
         C.OUTPUT / "zip3_to_area.csv", index=False)
@@ -231,7 +266,7 @@ def main():
     js = {
         "meta": {"built": str(dt.date.today()), "ref_months": C.REF_MONTHS, "default_area": "NAT:US",
                  "threshold_miles": C.DIST_THRESHOLD_MILES,
-                 "usage": "area = zip3[z][1] if type == 'organic' else zip3[z][0]; key = area|ref_month|size|type|fat; "
+                 "usage": "area = zip3[z][1] if type == 'organic' else zip3[z][0]; key = area|ref_month|size|type|fat|brand; "
                           "text = answer note + prices[key].label"},
         "zip3": {r.zip3: [r.area_conventional, r.area_organic] for r in zip3.itertuples()},
         "prices": {r.key: {"price": r.price, "source": r.source_label, "label": r.display_label}

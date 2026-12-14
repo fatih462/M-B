@@ -10,6 +10,7 @@ SIZES = ["gallon", "half_gallon"]
 TYPES = ["conventional", "organic"]
 FATS = ["whole", "2pct"]
 CELLS = [(s, t, f) for t in TYPES for s in SIZES for f in FATS]
+BRANDS = ["store", "name"]
 
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
                "September", "October", "November", "December"]
@@ -36,9 +37,11 @@ def window(ref, respect_break):
     return w
 
 
-def product_phrase(size, typ, fat):
+def product_phrase(size, typ, fat, name_brand=False):
     s = {"gallon": "a gallon", "half_gallon": "a half gallon"}[size]
     t = {"conventional": "regular (non-organic)", "organic": "organic"}[typ]
+    if name_brand:
+        t = "name-brand " + t
     f = {"whole": "whole milk", "2pct": "2% reduced-fat milk"}[fat]
     return f"{s} of {t} {f}"
 
@@ -143,18 +146,49 @@ def smooth_pa(pa):
 
 
 # ------------------------------------------------------------------ build price table
-def build(ams_s, ratios, pa_s, cities):
-    """Return the `prices` table: area x ref_month x size x type x fat."""
+def brand_skip_cities(ams_s, bls, cities):
+    """AMS cities whose 'most common brand' price is probably already a name-brand price.
+
+    If AMS priced the store brand, and store brands hold share s of sales with name brands
+    costing (1 + premium) times more, the BLS all-brand average is about PL x (s + (1-s)(1+premium)).
+    So AMS / BLS is expected near 0.92 for a store-brand price and near 1.19 for a name-brand
+    price (s = 0.7, premium = 0.30). Cities above the midpoint (BRAND_SKIP_RATIO) get no premium.
+    Benchmark: BLS whole milk for the city's region where published (South, West), else US average,
+    over the same months; ratio averaged over all reference months."""
+    region_of = cities.set_index("city").region
+    a = ams_s[(ams_s.type == "conventional") & (ams_s.fat == "whole") & (ams_s["size"] == "gallon")]
+    b = bls[bls["product"] == "whole"]
+    rows = []
+    for r in a.itertuples():
+        months = r.months_used.split(",")
+        reg = region_of[r.city]
+        v = b[(b.area == reg) & b.month.isin(months)].price.dropna()
+        bench = reg
+        if v.empty:
+            v, bench = b[(b.area == "US city average") & b.month.isin(months)].price.dropna(), "US city average"
+        rows.append(dict(city=r.city, ref_month=r.ref_month, ams=r.price, bls_benchmark=bench, bls=v.mean()))
+    d = pd.DataFrame(rows)
+    d["ratio"] = d.ams / d.bls
+    out = d.groupby(["city", "bls_benchmark"]).ratio.mean().reset_index()
+    out["premium_applied"] = out.ratio < C.BRAND_SKIP_RATIO
+    return out
+
+
+def build(ams_s, ratios, pa_s, cities, brand_tbl):
+    """Return the `prices` table: area x ref_month x size x type x fat x brand."""
     R = ratios.set_index(["ref_month", "type"]).ratio
     region_of = cities.set_index("city").region
+    prem_city = {r.city: (C.BRAND_PREMIUM if r.premium_applied else 0.0) for r in brand_tbl.itertuples()}
     base = ams_s.dropna(subset=["price"])
     rows = []
 
-    def emit(area_id, area_kind, area_name, ref, size, typ, fat, raw, source, n_cities=None, members=None, months=None):
+    def emit(area_id, area_kind, area_name, ref, size, typ, fat, brand, raw, source, n_cities=None,
+             members=None, months=None, premium_note=""):
         filled = (typ == "conventional" and size == "half_gallon") or (typ == "organic" and size == "gallon")
+        nb = brand == "name" and typ == "conventional" and premium_note != "none"
         price = round(raw, 2)
-        src = source + (" + size ratio" if filled else "")
-        prod = product_phrase(size, typ, fat)
+        src = source + (" + size ratio" if filled else "") + (" + brand premium" if nb else "")
+        prod = product_phrase(size, typ, fat, name_brand=nb)
         mon = month_phrase(ref)
         if area_kind == "AMS city":
             where = f"at large supermarket chains in the {area_name} area"
@@ -162,49 +196,76 @@ def build(ams_s, ratios, pa_s, cities):
             where = f"at large supermarket chains in the {n_cities} cities USDA surveys in {C.REGION_PHRASE[area_name]}"
         else:
             where = f"at large supermarket chains in the {n_cities} U.S. cities USDA surveys"
-        if filled:
+        if nb:
+            label = (f"Based on U.S. Department of Agriculture (USDA) data and typical price differences between "
+                     f"store brands and name brands, we estimate that the average price of {prod} {where} around "
+                     f"{mon} was about ${price:.2f}.")
+        elif filled:
             label = (f"Based on U.S. Department of Agriculture (USDA) data, we estimate that the average price of "
                      f"{prod} {where} around {mon} was about ${price:.2f}.")
         else:
             label = (f"According to U.S. Department of Agriculture (USDA) data, the average price of "
                      f"{prod} {where} around {mon} was ${price:.2f}.")
-        if area_kind == "AMS regional avg":
-            label = "USDA does not survey milk prices in your area. " + label
-        if area_kind == "AMS national avg":
+        if area_kind in ("AMS regional avg", "AMS national avg"):
             label = "USDA does not survey milk prices in your area. " + label
         rows.append(dict(area_id=area_id, area_kind=area_kind, area_name=area_name, ref_month=ref,
-                         size=size, type=typ, fat=fat, price=price, price_unrounded=raw, source_label=src,
-                         size_ratio_used=R[(ref, typ)] if filled else None, n_cities_averaged=n_cities,
-                         cities_averaged=members, months_used=months, display_label=label))
+                         size=size, type=typ, fat=fat, brand=brand, price=price, price_unrounded=raw,
+                         source_label=src, size_ratio_used=R[(ref, typ)] if filled else None,
+                         brand_premium_used=(premium_note if premium_note else None) if brand == "name" else None,
+                         n_cities_averaged=n_cities, cities_averaged=members, months_used=months,
+                         display_label=label))
 
     for ref in C.REF_MONTHS:
         b = base[base.ref_month == ref]
         for size, typ, fat in CELLS:
             ams_size = "gallon" if typ == "conventional" else "half_gallon"
             mult = 1.0 if size == ams_size else R[(ref, typ)]
-            src = b[(b.type == typ) & (b.fat == fat) & (b["size"] == ams_size)]
-            for r in src.itertuples():
-                emit(f"AMS:{r.city}", "AMS city", city_phrase(r.city), ref, size, typ, fat, r.price * mult,
-                     "AMS city", months=r.months_used)
-            for reg in ["Northeast", "Midwest", "South", "West"]:
-                s = src[src.city.map(region_of) == reg]
-                emit(f"REG:{reg}", "AMS regional avg", reg, ref, size, typ, fat, s.price.mean() * mult,
-                     "AMS regional avg", n_cities=len(s), members="; ".join(s.city))
-            emit("NAT:US", "AMS national avg", "United States", ref, size, typ, fat, src.price.mean() * mult,
-                 "AMS national avg", n_cities=len(src), members="; ".join(src.city))
+            src = b[(b.type == typ) & (b.fat == fat) & (b["size"] == ams_size)].copy()
+            for brand in BRANDS:
+                if brand == "name" and typ == "conventional":
+                    src["p"] = src.price * (1 + src.city.map(prem_city))
+                else:
+                    src["p"] = src.price
+                for r in src.itertuples():
+                    if brand == "name" and typ == "conventional":
+                        note = f"+{prem_city[r.city]:.0%}" if prem_city[r.city] > 0 else "none"
+                    else:
+                        note = "not applied (organic)" if brand == "name" else ""
+                    emit(f"AMS:{r.city}", "AMS city", city_phrase(r.city), ref, size, typ, fat, brand,
+                         r.p * mult, "AMS city", months=r.months_used, premium_note=note)
+                agg_note = ("per city (" + f"+{C.BRAND_PREMIUM:.0%}" + " except cities already above BLS)"
+                            if brand == "name" and typ == "conventional" else
+                            ("not applied (organic)" if brand == "name" else ""))
+                for reg in ["Northeast", "Midwest", "South", "West"]:
+                    s_ = src[src.city.map(region_of) == reg]
+                    emit(f"REG:{reg}", "AMS regional avg", reg, ref, size, typ, fat, brand, s_.p.mean() * mult,
+                         "AMS regional avg", n_cities=len(s_), members="; ".join(s_.city), premium_note=agg_note)
+                emit("NAT:US", "AMS national avg", "United States", ref, size, typ, fat, brand, src.p.mean() * mult,
+                     "AMS national avg", n_cities=len(src), members="; ".join(src.city), premium_note=agg_note)
         # PA minimum prices: conventional only, all four cells directly from the price sheet
         for r in pa_s[pa_s.ref_month == ref].itertuples():
-            price = round(r.price, 2)
-            prod = product_phrase(r.size, "conventional", r.fat)
-            label = (f"According to the Pennsylvania Milk Board, the minimum price stores in "
-                     f"{C.PA_AREA_PHRASE[r.pa_area]} were allowed to charge for {prod} around "
-                     f"{month_phrase(ref)} was ${price:.2f}.")
-            rows.append(dict(area_id=f"PA:{r.pa_area}", area_kind="PA minimum",
-                             area_name=f"PA milk marketing area {r.pa_area} ({C.PA_AREAS[r.pa_area][0]})",
-                             ref_month=ref, size=r.size, type="conventional", fat=r.fat, price=price,
-                             price_unrounded=r.price, source_label="PA minimum", size_ratio_used=None,
-                             n_cities_averaged=None, cities_averaged=None, months_used=r.months_used,
-                             display_label=label))
+            for brand in BRANDS:
+                prod = product_phrase(r.size, "conventional", r.fat, name_brand=brand == "name")
+                if brand == "store":
+                    raw = r.price
+                    label = (f"According to the Pennsylvania Milk Board, the minimum price stores in "
+                             f"{C.PA_AREA_PHRASE[r.pa_area]} were allowed to charge for {prod} around "
+                             f"{month_phrase(ref)} was ${round(raw, 2):.2f}.")
+                    src_l, note = "PA minimum", None
+                else:
+                    raw = r.price * (1 + C.BRAND_PREMIUM)
+                    label = (f"Based on Pennsylvania Milk Board minimum prices and typical price differences between "
+                             f"store brands and name brands, we estimate that {prod} cost about ${round(raw, 2):.2f} "
+                             f"in {C.PA_AREA_PHRASE[r.pa_area]} around {month_phrase(ref)}.")
+                    src_l, note = "PA minimum + brand premium", f"+{C.BRAND_PREMIUM:.0%}"
+                rows.append(dict(area_id=f"PA:{r.pa_area}", area_kind="PA minimum",
+                                 area_name=f"PA milk marketing area {r.pa_area} ({C.PA_AREAS[r.pa_area][0]})",
+                                 ref_month=ref, size=r.size, type="conventional", fat=r.fat, brand=brand,
+                                 price=round(raw, 2), price_unrounded=raw, source_label=src_l,
+                                 size_ratio_used=None, brand_premium_used=note,
+                                 n_cities_averaged=None, cities_averaged=None, months_used=r.months_used,
+                                 display_label=label))
     out = pd.DataFrame(rows)
-    out.insert(0, "key", out.area_id + "|" + out.ref_month + "|" + out["size"] + "|" + out.type + "|" + out.fat)
+    out.insert(0, "key", out.area_id + "|" + out.ref_month + "|" + out["size"] + "|" + out.type + "|" + out.fat
+               + "|" + out.brand)
     return out

@@ -1,6 +1,6 @@
 # Milk-price lookup for the pilot information treatment
 
-This folder builds the table that tells the survey platform which milk price to show each treated respondent, and with what text. The respondent's 3-digit ZIP, the reference month and their answers about the milk they buy determine the price.
+This folder builds the table that tells the survey platform which milk price to show each treated respondent, and with what text. The respondent's 3-digit ZIP, the reference month and their answers about the milk they buy (size, type, fat, brand) determine the price.
 
 - **Lookup workbook:** `output/milk_price_lookup.xlsx`
 - **Methods note:** [`docs/methods_note.md`](docs/methods_note.md) explains every decision, the alternatives considered and the known weaknesses.
@@ -23,14 +23,14 @@ python build.py
 python build.py --refresh
 ```
 
-All tunable choices are in `milkprice/config.py`: reference months, the distance threshold, the Pennsylvania in-state rule, flagged states, the size-ratio window and the check thresholds.
+All tunable choices are in `milkprice/config.py`: reference months, the distance threshold, the Pennsylvania in-state rule, flagged states, the size-ratio window, the name-brand premium (+30%) and its cut-off, and the check thresholds.
 
 ## Outputs
 
 | file | what |
 |---|---|
 | `output/milk_price_lookup.xlsx` | The full workbook. Sheets: README, zip3_to_area, prices, answer_map, size_ratios, raw data, coverage, checks, test_cases. |
-| `output/lookup_prices.csv` | key → price, source label, display label (one row per area × month × size × type × fat) |
+| `output/lookup_prices.csv` | key → price, source label, display label (one row per area × month × size × type × fat × brand) |
 | `output/zip3_to_area.csv` | ZIP3 → area for conventional milk and for organic milk |
 | `output/answer_map.csv` | survey answer → product cell, plus the disclosure note shown when the product is substituted |
 | `output/lookup.json` | the same three tables in one JSON file, for embedding in a survey platform |
@@ -38,9 +38,9 @@ All tunable choices are in `milkprice/config.py`: reference months, the distance
 ## At survey time
 
 1. Take `zip3` = the first three digits of the ZIP.
-2. Map the size, type and fat answers to a cell with `answer_map`. Keep the `note_shown` texts.
+2. Map the size, type, fat and brand answers to a cell with `answer_map`. Keep the `note_shown` texts.
 3. Look up the area. Use `area_organic` if type = organic, otherwise `area_conventional`. A ZIP3 that is not in the table gets `NAT:US`.
-4. Look up `key = area|ref_month|size|type|fat` in `prices`.
+4. Look up `key = area|ref_month|size|type|fat|brand` in `prices`.
 5. Show the notes followed by `display_label`.
 6. Store with the respondent: price, area_id, source_label, ref_month and key.
 

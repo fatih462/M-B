@@ -12,6 +12,7 @@ import pandas as pd
 from . import prices as P
 
 DEFAULT = ("gallon", "conventional", "whole")
+DEFAULT_BRAND = "store"
 
 SIZE = {  # draft Q5b, verbatim
     "One gallon (128 fluid oz)": ("gallon", ""),
@@ -41,24 +42,30 @@ DRAFT_Q5C = {  # draft Q5c as it stands (single choice)
     "reduced fat": ("conventional", "2pct", ""),
     "Do not have a particular size in mind or do not remember": ("conventional", "whole", ""),
 }
+BRAND = {  # proposed new question: store brand or name brand
+    "Store brand (e.g., Great Value, Kroger, Kirkland)": "store",
+    "Name brand (e.g., a dairy's own brand)": "name",
+    "Do not know": "store",
+}
 NON_BUYER_NOTE = "Here is the price of a gallon of regular whole milk."
 
 
-def map_answers(size_ans, type_ans=None, fat_ans=None, draft_q5c=None, buys_milk=True):
-    """Return (size, type, fat, note, substituted)."""
+def map_answers(size_ans, type_ans=None, fat_ans=None, draft_q5c=None, buys_milk=True, brand_ans=None):
+    """Return (size, type, fat, brand, note, substituted)."""
+    brand = BRAND.get(brand_ans, DEFAULT_BRAND)
     if not buys_milk:
-        return (*DEFAULT, NON_BUYER_NOTE, True)
+        return (*DEFAULT, DEFAULT_BRAND, NON_BUYER_NOTE, True)
     if draft_q5c is not None:
         typ, fat, note_t = DRAFT_Q5C[draft_q5c]
     else:
         typ, note_t = TYPE[type_ans]
         fat, note_f = FAT[fat_ans]
     if typ is None:  # lactose-free, plant-based, other, don't know -> regular whole gallon
-        return (*DEFAULT, note_t, bool(note_t))
+        return (*DEFAULT, brand, note_t, bool(note_t))
     size, note_s = SIZE[size_ans]
     notes = [note_s] + ([] if draft_q5c is not None else [note_f])
     note = " ".join(n for n in notes if n)
-    return size, typ, fat, note, bool(note)
+    return size, typ, fat, brand, note, bool(note)
 
 
 def answer_map_table():
@@ -73,6 +80,9 @@ def answer_map_table():
     for k, (t, f, n) in DRAFT_Q5C.items():
         rows.append(dict(scheme="draft_Q5c (if not changed)", question="Q5c as drafted (single choice)", answer=k,
                          maps_to=f"{t} {f}" if t else "conventional whole gallon (overrides size)", note_shown=n))
+    for k, v in BRAND.items():
+        rows.append(dict(scheme="proposed", question="brand (proposed new question)", answer=k,
+                         maps_to=v + (" (premium only for conventional milk)" if v == "name" else ""), note_shown=""))
     rows.append(dict(scheme="both", question="does not buy milk (no question in draft)", answer="non-buyer",
                      maps_to="conventional whole gallon", note_shown=NON_BUYER_NOTE))
     return pd.DataFrame(rows)
@@ -80,7 +90,7 @@ def answer_map_table():
 
 def respondent(zip_code, ref_month, zip3_table, price_table, **answers):
     """End-to-end assignment exactly as the survey platform should do it."""
-    size, typ, fat, note, subst = map_answers(**answers)
+    size, typ, fat, brand, note, subst = map_answers(**answers)
     z = re.sub(r"\D", "", str(zip_code))[:3]
     row = zip3_table[zip3_table.zip3 == z]
     if len(z) != 3 or row.empty:
@@ -88,9 +98,9 @@ def respondent(zip_code, ref_month, zip3_table, price_table, **answers):
     else:
         area = row.iloc[0]["area_organic" if typ == "organic" else "area_conventional"]
         zip_status = row.iloc[0]["flag"] or "ok"
-    key = f"{area}|{ref_month}|{size}|{typ}|{fat}"
+    key = f"{area}|{ref_month}|{size}|{typ}|{fat}|{brand}"
     pr = price_table.set_index("key").loc[key]
     text = (note + " " if note else "") + pr.display_label
-    return dict(zip3=z, zip_status=zip_status, size=size, type=typ, fat=fat, product_substituted=subst,
+    return dict(zip3=z, zip_status=zip_status, size=size, type=typ, fat=fat, brand=brand, product_substituted=subst,
                 area_id=area, source_label=pr.source_label, ref_month=ref_month, price_shown=pr.price,
                 display_text=text, lookup_key=key)

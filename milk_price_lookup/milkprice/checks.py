@@ -14,18 +14,20 @@ def completeness(zip3, prices):
     for r in zip3.itertuples():
         for ref in C.REF_MONTHS:
             for size, typ, fat in P.CELLS:
-                area = r.area_organic if typ == "organic" else r.area_conventional
-                k = f"{area}|{ref}|{size}|{typ}|{fat}"
-                if k not in keys:
-                    missing.append(dict(zip3=r.zip3, key=k))
+                for brand in P.BRANDS:
+                    area = r.area_organic if typ == "organic" else r.area_conventional
+                    k = f"{area}|{ref}|{size}|{typ}|{fat}|{brand}"
+                    if k not in keys:
+                        missing.append(dict(zip3=r.zip3, key=k))
     for ref in C.REF_MONTHS:  # default row for unknown ZIP3
         for size, typ, fat in P.CELLS:
-            k = f"NAT:US|{ref}|{size}|{typ}|{fat}"
-            if k not in keys:
-                missing.append(dict(zip3="(unknown)", key=k))
+            for brand in P.BRANDS:
+                k = f"NAT:US|{ref}|{size}|{typ}|{fat}|{brand}"
+                if k not in keys:
+                    missing.append(dict(zip3="(unknown)", key=k))
     nan = prices[prices.price.isna()]
     summary = pd.DataFrame([dict(check="lookup keys required by ZIP3 table (incl. unknown-ZIP default)",
-                                 n_required=len(zip3) * len(C.REF_MONTHS) * len(P.CELLS) + len(C.REF_MONTHS) * len(P.CELLS),
+                                 n_required=(len(zip3) + 1) * len(C.REF_MONTHS) * len(P.CELLS) * len(P.BRANDS),
                                  n_missing=len(missing), n_price_nan=len(nan),
                                  result="PASS" if not missing and nan.empty else "FAIL")])
     return summary, pd.DataFrame(missing)
@@ -65,7 +67,7 @@ def city_outliers(prices, bls, cities):
     region_of = cities.set_index("city").region
     rows = []
     p = prices[(prices.area_kind == "AMS city") & (prices.type == "conventional") & (prices["size"] == "gallon")
-               & (prices.fat == "whole")]
+               & (prices.fat == "whole") & (prices.brand == "store")]
     for r in p.itertuples():
         city = r.area_id[4:]
         reg = region_of[city]
@@ -107,7 +109,7 @@ def plausibility(prices, ratios, stability, pa):
     """Organic premium, whole vs 2%, size ratios vs PA regulated ratio and vs history."""
     stability = stability[stability.n_weeks >= 8]  # ignore half-years with only a few reports
     rows = []
-    c = prices[prices.area_kind == "AMS city"].set_index(["area_id", "ref_month", "size", "type", "fat"]).price_unrounded
+    c = prices[(prices.area_kind == "AMS city") & (prices.brand == "store")].set_index(["area_id", "ref_month", "size", "type", "fat"]).price_unrounded
     for (area, ref) in sorted({(a, r) for a, r, *_ in c.index}):
         for fat in P.FATS:
             conv = c[(area, ref, "gallon", "conventional", fat)]
