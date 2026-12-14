@@ -172,7 +172,7 @@ The same ratio is applied to whole and 2% milk. The weekly report does not split
 
 ---
 
-## 6. Fat content
+## 6b. Fat content
 
 AMS has whole and 2% milk. Following the brief:
 
