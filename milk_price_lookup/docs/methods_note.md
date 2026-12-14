@@ -25,10 +25,10 @@ The lookup chain is ZIP3 → area → product cell (size × type × fat × brand
 | | |
 |---|---|
 | Reference months built | Jan, Feb, Mar, Apr 2026 (pilot fielded Jan–Apr 2027) |
-| Product cells | gallon, half gallon, quart × conventional, organic × whole, 2%, 1%, skim × store brand, name brand, unknown brand (72 cells) |
+| Product cells | gallon, half gallon, quart × regular, organic × whole, 2%, 1%, skim × store brand, name brand, unknown brand (72 cells), plus lactose-free half gallon and quart × 4 fat levels × 3 brand answers (24 cells) |
 | Areas | 30 AMS cities, 4 Census-region averages, 1 national average, 6 PA milk marketing areas |
 | ZIP3s | 891, covering the 50 states and DC |
-| Completeness | 256,896 required keys, 0 missing |
+| Completeness | 342,528 required keys, 0 missing |
 | Population on an AMS city price | 49.5% |
 | Population on a Census-region average | 48.6% (conventional), 49.8% (organic) |
 | Population on the PA minimum | 1.2% (conventional) |
@@ -69,7 +69,7 @@ The code supports other months: set `REF_MONTHS` in `config.py`. A 2025 month wo
 | **Weekly retail dairy report** (dybretail, "Weekly Grocery Store Dairy Feature Activity", MyMarketNews slug 2995) | Size ratios only | ESMIS archive (`esmis.nal.usda.gov/node/1908`), 107 weekly PDFs, Sep 2023–Sep 2025, plus the current issue from ams.usda.gov | **The public archive stops on 26 Sep 2025.** Later weeks exist only on MyMarketNews / MARS, which needs a free API key; the MyMarketNews website also did not respond to automated requests from our build machine. Three archive links were dead (HTML instead of PDF) and are skipped. We parse the national "Milk, All Fat Tests" rows (this-period price and store count) for half gallon and gallon, conventional and organic. |
 | **BLS average prices** | Cross-checks only | api.bls.gov v2 (no key) | **October 2025 was never published** (federal shutdown). **Northeast and Midwest regional milk series have no data in 2024–26**; only South and West exist. FJ1101 ("low-fat") mixes 2%, 1% and skim, so it is not comparable with AMS 2%. |
 | **PA Milk Board** minimum resale prices | PA fallback | Monthly PDF price sheets on pa.gov | Page 1 table "Wholesale/retail prices of prominent products and sizes": retail (out-of-store) minimums by area × gallon, half gallon, quart × homo, reduced fat, low-fat, nonfat. The area label sits on the middle line of each block, so rows are assigned by order and the parser checks there are exactly 6 × 3 rows. The `area N 2026.xls` spreadsheets on the same page are blank calculation templates, not price histories, so they are not used. |
-| **Research team's 2021 household purchase data** (about 17,500 survey households) | Calibration constants only: name-brand premium (section 6a), quart / half-gallon ratio (section 5), 1% and skim relative to 2% (section 6b). No price shown to respondents comes from it. | Summary tables supplied by the team | The brief excluded household-panel purchase data; the PI decided to use these summary figures for the constants. Plain milk only (organic, lactose-free and similar removed). 2021 data, so only relative gaps (percentages, ratios) are used, not dollar levels. |
+| **Research team's 2021 household purchase data** (about 17,500 survey households) | Calibration constants only: name-brand premium (section 6a), quart / half-gallon ratio (section 5), 1% and skim relative to 2% (section 6b), lactose-free premium (section 6c). No price shown to respondents comes from it. | Summary tables supplied by the team | The brief excluded household-panel purchase data; the PI decided to use these summary figures for the constants. Plain milk only (organic, lactose-free and similar removed). 2021 data, so only relative gaps (percentages, ratios) are used, not dollar levels. |
 | **Census 2024 Gazetteer** (ZCTA, places, counties); ZCTA–county relationship files 2010 and 2020 | Geography | www2.census.gov | The Census API now requires a key, so ZCTA population comes from the **2010** relationship file (`ZPOP`). ZCTAs created after 2010 get population 0, which only affects centroid weights. State and county come from the largest-population county part (2010), or the largest land-area part (2020) for new ZCTAs. Puerto Rico and other territories are dropped. |
 
 ---
@@ -222,6 +222,39 @@ The sentence says "we estimate" (e.g. "we estimate that the average price of a g
 
 ---
 
+## 6c. Lactose-free milk
+
+Lactose-free buyers now see a lactose-free price for their own size and fat level. *(Earlier builds followed the brief: lactose-free → regular whole gallon, with a disclosure note.)*
+
+**Rule.** Lactose-free price = regular (conventional) price of the same area, size, fat and brand type × **1.33**.
+
+| Brand answer | Base price | Atlanta, half gallon 2%, Jan 2026 |
+|---|---|---|
+| Name brand | name-brand regular × 1.33 | $2.63 × 1.33 ≈ $3.49 |
+| Store brand | store-brand regular × 1.33 (assumption, see below) | $1.88 × 1.33 ≈ $2.50 |
+| Don't know | name-brand regular × 1.33, i.e. the Lactaid price | $3.49 |
+
+**Evidence** (research team's 2021 purchase data, same store and month, medians):
+
+| Ratio | Store-months | Median |
+|---|---|---|
+| Lactaid half gallon ÷ regular name-brand half gallon | 158 | **1.33** (1.32 at the same fat level) |
+| Lactaid 96 oz ÷ regular name-brand half gallon, per ounce | 128 | 1.31 |
+| Lactaid half gallon ÷ regular store-brand half gallon | 771 | 1.88 (1.78 at the same fat level) |
+
+- **Consistency check:** the half-gallon name-brand premium times the lactose-free premium gives 1.40 × 1.33 = 1.86, against the 1.88 measured directly.
+- **Store brand is an assumption:** store-brand lactose-free milk does not show up in the team's data, as only Lactaid and Fairlife can be identified. We assume it carries the same 33% premium over regular store-brand milk. This is untested.
+- **"Don't know" gets the Lactaid price,** because Lactaid is the lactose-free brand the data show.
+- **Only half gallons and quarts are priced.** Lactose-free gallons are rare (66 Lactaid gallon packages). Larger lactose-free jugs get almost no bulk discount: 96 oz costs 0.95 of the half-gallon price per ounce, whereas regular milk is 25–35% cheaper per ounce in the bigger size. So "name-brand gallon × 1.33" would be far too low ($5.20 against $6.98 measured for Lactaid gallons). Respondents who answer "gallon" see the half-gallon price with the note "Lactose-free milk is mostly sold in half gallons, so we show the price of a half gallon." "Size: don't know" also gets a half gallon, without a note.
+- **Fat level, size and PA rules** come from the regular-milk cell, so a lactose-free quart in PA = PA quart minimum × 1.33.
+- **Plausibility:** the national average for lactose-free 2%, unknown brand, is $3.72 a half gallon and $2.24 a quart. Lactaid in 2021 had a median of $3.99 a half gallon and $2.64 a quart, and regular milk prices in 2021 and 2026 are similar, so these estimates are plausible and probably slightly low. Across the 30 AMS cities the half-gallon estimate ranges from $2.61 to $5.01.
+
+**Wording.** "Based on U.S. Department of Agriculture (USDA) data and typical price differences between lactose-free and regular milk and between store brands and name brands, we estimate that the average price of a half gallon of lactose-free 2% reduced-fat milk at large supermarket chains in the Miami area around January 2026 was about $4.10."
+
+**Weaknesses.** Fairlife (ultra-filtered, also lactose-free, about as common as Lactaid in the team's data) costs about 17% more per ounce than Lactaid and comes in 52 oz bottles, so Fairlife buyers see too low a number. The store-brand premium is assumed, not measured.
+
+---
+
 ## 7. Geography
 
 **ZIP3 centroids.** Each ZIP3's centroid is the population-weighted mean (2010 population) of the internal points of its 2024 ZCTAs. Each ZIP3 is assigned the state that holds most of its population.
@@ -301,15 +334,15 @@ Size answers are taken verbatim from draft Q5b. For type and fat, the draft's Q5
 | A different size | half gallon | "…not available for that size…" |
 | Size: don't know | gallon | – (the sentence says "a gallon") |
 | Organic | organic | – |
-| Lactose-free / Plant-based / Other type | conventional whole **gallon** (overrides size and fat), per the brief | "Public price data are not available for lactose-free [plant-based / that type of] milk, so we show the price of regular whole milk." |
+| Lactose-free | lactose-free, own fat level, half gallon or quart (section 6c) | Gallon answers: "Lactose-free milk is mostly sold in half gallons, so we show the price of a half gallon." |
+| Plant-based / Other type | conventional whole **gallon** (overrides size and fat), per the brief | "Public price data are not available for plant-based [that type of] milk, so we show the price of regular whole milk." |
 | Type: don't know | conventional whole gallon | – |
 | 1% / Fat-free | own fat level (2% price × fat ratio, section 6b; PA: own minimum) | – |
 | Fat: don't know | whole | – |
 | Does not buy milk | conventional whole gallon | "Here is the price of a gallon of regular whole milk." |
 | Draft Q5c "reduced fat" | conventional 2% | – |
 | Draft Q5c "organic" | organic whole | – (fat unknown) |
-
-**Proposed change to the default rule.** For **lactose-free** buyers, keep their size and fat answers: show regular milk of the same size and fat rather than forcing a whole gallon. Lactose-free milk is typically sold in half gallons, and its fat answer is meaningful. The rule is implemented as briefed; the switch is one line in `answers.py` (`TYPE`).
+| Draft Q5c "lactose-free" | lactose-free whole | – (fat unknown) |
 
 ---
 
@@ -328,7 +361,7 @@ Prices are rounded to cents after all calculations; `price_unrounded` keeps full
 - **Regional:** "USDA does not survey milk prices in your area. According to … at large supermarket chains in the 5 cities USDA surveys in the West around January 2026 was $3.60." (The city list is in `cities_averaged` if you want to add it.)
 - **PA:** "According to the Pennsylvania Milk Board, the minimum price stores in south-central Pennsylvania (Harrisburg, Lancaster, York) were allowed to charge for a gallon of regular (non-organic) whole milk around January 2026 was $4.39."
 
-**Substitutions.** When the product differs from what the respondent reported, one short note comes first ("Public price data are not available for lactose-free milk, so we show the price of regular whole milk."). The sentence itself always names the exact product, place and month.
+**Substitutions.** When the product differs from what the respondent reported, one short note comes first ("Public price data are not available for plant-based milk, so we show the price of regular whole milk."). The sentence itself always names the exact product, place and month.
 
 **What changes in the draft's treatment line.** The draft reads "for the product you have indicated, the price 12 months ago was around $X.XX". It should be replaced, because:
 
@@ -378,7 +411,8 @@ The store question (Q5a) is not used for pricing: no public data give past store
 7. **PA respondents see a different kind of number** (a legal minimum, not an average). It is close to AMS prices in Philadelphia and Pittsburgh, and the text is explicit about it.
 8. **Alaska and Hawaii** have no usable price. We recommend exclusion.
 9. **Brand adjustment** (section 6a). It is one percentage per size (+33% / +40% / +22%), from 2021 purchase data, applied to every city. Which cities count as "already a name-brand price" rests on comparing AMS with BLS, which is itself noisy. Everyone who reports a brand opposite to what AMS priced sees a constructed estimate rather than a published number; the text says so.
-10. **ZIP3 boundaries** can straddle states and price markets. Each ZIP3 is assigned its majority-population state and a single centroid.
+10. **Lactose-free** (section 6c). One premium (× 1.33) from Lactaid; store-brand lactose-free is assumed, not measured; Fairlife buyers see too low a number.
+11. **ZIP3 boundaries** can straddle states and price markets. Each ZIP3 is assigned its majority-population state and a single centroid.
 
 ---
 

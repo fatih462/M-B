@@ -154,6 +154,10 @@ def plausibility(prices, ratios, stability, pa):
         dict(item="  PA Milk Board regulated minimum, 1% / 2% (all areas, sizes, months): mean", value=pa_f["1pct"].mean()),
         dict(item="  PA Milk Board regulated minimum, skim / 2%: mean", value=pa_f["skim"].mean()),
         dict(item="  PA Milk Board regulated minimum, whole / 2%: mean", value=pa_f["whole"].mean()),
+        dict(item="lactose-free / regular, same brand type (team data: Lactaid / regular name-brand half gallon, median)",
+             value=C.LF_PREMIUM),
+        dict(item="  implied Lactaid / regular store-brand half gallon = half-gallon brand premium x LF premium "
+                  "(team data, measured: 1.88)", value=(1 + C.BRAND_PREMIUM["half_gallon"]) * C.LF_PREMIUM),
         dict(item="organic gallon / half gallon, ad-based ratio used (mean over ref months)",
              value=ratios[ratios.type == "organic"].ratio.mean()),
         dict(item="  same ratio by half-year (>= 8 weeks): min", value=stability[stability.type == "organic"].ratio.min()),

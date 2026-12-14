@@ -25,7 +25,7 @@ SIZE = {  # draft Q5b, verbatim
 TYPE = {  # proposed split of draft Q5c (type part)
     "Regular (not organic)": ("conventional", ""),
     "Organic": ("organic", ""),
-    "Lactose-free": (None, "Public price data are not available for lactose-free milk, so we show the price of regular whole milk."),
+    "Lactose-free": ("lactose_free", ""),
     "Plant-based (e.g., oat, almond, soy)": (None, "Public price data are not available for plant-based milk, so we show the price of regular whole milk."),
     "Other": (None, "Public price data are not available for that type of milk, so we show the price of regular whole milk."),
     "Do not know": (None, ""),
@@ -39,7 +39,7 @@ FAT = {  # proposed split of draft Q5c (fat part)
 }
 DRAFT_Q5C = {  # draft Q5c as it stands (single choice)
     "organic": ("organic", "whole", ""),
-    "lactose-free": (None, None, "Public price data are not available for lactose-free milk, so we show the price of regular whole milk."),
+    "lactose-free": ("lactose_free", "whole", ""),
     "reduced fat": ("conventional", "2pct", ""),
     "Do not have a particular size in mind or do not remember": ("conventional", "whole", ""),
 }
@@ -48,6 +48,7 @@ BRAND = {  # proposed new question: store brand or name brand
     "Name brand (e.g., a dairy's own brand)": "name",
     "Do not know": "any",
 }
+LF_GALLON_NOTE = "Lactose-free milk is mostly sold in half gallons, so we show the price of a half gallon."
 NON_BUYER_NOTE = "Here is the price of a gallon of regular whole milk."
 
 
@@ -61,9 +62,13 @@ def map_answers(size_ans, type_ans=None, fat_ans=None, draft_q5c=None, buys_milk
     else:
         typ, note_t = TYPE[type_ans]
         fat, note_f = FAT[fat_ans]
-    if typ is None:  # lactose-free, plant-based, other, don't know -> regular whole gallon
+    if typ is None:  # plant-based, other, don't know -> regular whole gallon
         return (*DEFAULT, brand, note_t, bool(note_t))
     size, note_s = SIZE[size_ans]
+    if typ == "lactose_free" and size == "gallon":  # lactose-free is priced for half gallons and quarts only
+        size = "half_gallon"
+        if size_ans == "One gallon (128 fluid oz)":
+            note_s = LF_GALLON_NOTE
     notes = [note_s] + ([] if draft_q5c is not None else [note_f])
     note = " ".join(n for n in notes if n)
     return size, typ, fat, brand, note, bool(note)
@@ -90,6 +95,12 @@ def answer_map_table():
                                           f"price; premium by size: {prem})",
                                   "any": "any (AMS price as published, no adjustment)"}[v]
                          + "; conventional milk only, organic is never adjusted", note_shown=""))
+    rows.append(dict(scheme="both", question="size, when type = lactose-free", answer="One gallon (128 fluid oz)",
+                     maps_to="half_gallon (lactose-free is priced for half gallons and quarts only)",
+                     note_shown=LF_GALLON_NOTE))
+    rows.append(dict(scheme="both", question="size, when type = lactose-free",
+                     answer="Do not have a particular size in mind or do not remember", maps_to="half_gallon",
+                     note_shown=""))
     rows.append(dict(scheme="both", question="does not buy milk (no question in draft)", answer="non-buyer",
                      maps_to="conventional whole gallon", note_shown=NON_BUYER_NOTE))
     return pd.DataFrame(rows)

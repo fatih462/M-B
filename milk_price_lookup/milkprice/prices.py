@@ -7,10 +7,12 @@ import pandas as pd
 from . import config as C
 
 SIZES = ["gallon", "half_gallon", "quart"]
-TYPES = ["conventional", "organic"]
+AMS_TYPES = ["conventional", "organic"]
+TYPES = AMS_TYPES + ["lactose_free"]
 FATS = ["whole", "2pct", "1pct", "skim"]
 AMS_FATS = ["whole", "2pct"]  # published by AMS; 1% and skim are derived from 2%
-CELLS = [(s, t, f) for t in TYPES for s in SIZES for f in FATS]
+AMS_CELLS = [(s, t, f) for t in AMS_TYPES for s in SIZES for f in FATS]
+CELLS = AMS_CELLS + [(s, "lactose_free", f) for s in C.LF_SIZES for f in FATS]
 BRANDS = ["store", "name", "any"]
 
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -40,7 +42,7 @@ def window(ref, respect_break):
 
 def product_phrase(size, typ, fat, brand_word=None):
     s = {"gallon": "a gallon", "half_gallon": "a half gallon", "quart": "a quart"}[size]
-    t = {"conventional": "regular (non-organic)", "organic": "organic"}[typ]
+    t = {"conventional": "regular (non-organic)", "organic": "organic", "lactose_free": "lactose-free"}[typ]
     if brand_word:
         t = f"{brand_word} {t}"
     f = {"whole": "whole milk", "2pct": "2% reduced-fat milk", "1pct": "1% low-fat milk",
@@ -256,7 +258,7 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
 
     for ref in C.REF_MONTHS:
         b = base[base.ref_month == ref]
-        for size, typ, fat in CELLS:
+        for size, typ, fat in AMS_CELLS:
             ams_size = "gallon" if typ == "conventional" else "half_gallon"
             mult = size_mult(ref, size, typ)
             base_fat = fat if fat in AMS_FATS else "2pct"
@@ -308,6 +310,51 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
                                  n_cities_averaged=None, cities_averaged=None, months_used=r.months_used,
                                  display_label=label))
     out = pd.DataFrame(rows)
+    out = pd.concat([out, lactose_free_rows(out)], ignore_index=True)
     out.insert(0, "key", out.area_id + "|" + out.ref_month + "|" + out["size"] + "|" + out.type + "|" + out.fat
                + "|" + out.brand)
     return out
+
+
+def lactose_free_rows(out):
+    """Lactose-free cells = regular (conventional) cell of the same area, size, fat and brand type x LF_PREMIUM.
+    Unknown brand uses the name-brand (Lactaid) price."""
+    conv = out[(out.type == "conventional") & out["size"].isin(C.LF_SIZES)]
+    idx = conv.set_index(["area_id", "ref_month", "size", "fat", "brand"])
+    rows = []
+    for r in conv.itertuples():
+        src_brand = C.LF_BRAND_FOR_ANY if r.brand == "any" else r.brand
+        base = idx.loc[(r.area_id, r.ref_month, r.size, r.fat, src_brand)]
+        raw = base.price_unrounded * C.LF_PREMIUM
+        price = round(raw, 2)
+        brand_word = f"{r.brand}-brand" if r.brand in ("store", "name") else None
+        prod = product_phrase(r.size, "lactose_free", r.fat, brand_word=brand_word)
+        basis = "typical price differences between lactose-free and regular milk"
+        if base.brand_adjustment != "none":
+            basis += " and between store brands and name brands"
+        mon = month_phrase(r.ref_month)
+        if r.area_kind == "PA minimum":
+            pa_area = int(r.area_id.split(":")[1])
+            label = (f"Based on Pennsylvania Milk Board minimum prices and {basis}, we estimate that {prod} cost "
+                     f"about ${price:.2f} in {C.PA_AREA_PHRASE[pa_area]} around {mon}.")
+        else:
+            if r.area_kind == "AMS city":
+                where = f"at large supermarket chains in the {r.area_name} area"
+            elif r.area_kind == "AMS regional avg":
+                where = (f"at large supermarket chains in the {int(r.n_cities_averaged)} cities USDA surveys in "
+                         f"{C.REGION_PHRASE[r.area_name]}")
+            else:
+                where = f"at large supermarket chains in the {int(r.n_cities_averaged)} U.S. cities USDA surveys"
+            label = (f"Based on U.S. Department of Agriculture (USDA) data and {basis}, we estimate that the average "
+                     f"price of {prod} {where} around {mon} was about ${price:.2f}.")
+            if r.area_kind in ("AMS regional avg", "AMS national avg"):
+                label = "USDA does not survey milk prices in your area. " + label
+        rows.append(dict(area_id=r.area_id, area_kind=r.area_kind, area_name=r.area_name, ref_month=r.ref_month,
+                         size=r.size, type="lactose_free", fat=r.fat, brand=r.brand, price=price, price_unrounded=raw,
+                         source_label=f"{base.source_label} + lactose-free premium", lf_premium_used=C.LF_PREMIUM,
+                         size_ratio_used=base.size_ratio_used, fat_ratio_used=base.fat_ratio_used,
+                         brand_adjustment=base.brand_adjustment if src_brand == r.brand else
+                         f"{base.brand_adjustment} (name-brand price used for unknown brand)",
+                         n_cities_averaged=r.n_cities_averaged, cities_averaged=r.cities_averaged,
+                         months_used=r.months_used, display_label=label))
+    return pd.DataFrame(rows)

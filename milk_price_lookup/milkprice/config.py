@@ -171,3 +171,15 @@ USER_AGENT = "Mozilla/5.0 (research data download)"
 # PA areas use the PA 1% and skim minimums directly.
 FAT_RATIO = {("skim", "name", "gallon"): 0.93, ("skim", "name", "half_gallon"): 0.96,
              ("skim", "name", "quart"): 0.96}
+
+# Lactose-free milk = regular (conventional) milk of the same size, fat and brand type x LF_PREMIUM.
+# Evidence: research team's 2021 purchase data, same store and month: Lactaid half gallon / regular
+# name-brand half gallon, median 1.33 (158 store-months; 1.32 at the same fat level; Lactaid 96 oz
+# per ounce 1.31). Cross-check: Lactaid / regular store-brand half gallon, median 1.88, against
+# 1.40 x 1.33 = 1.86 implied. Store-brand lactose-free milk is not visible in those data; it is
+# assumed to carry the same premium over regular store-brand milk (untested). Unknown brand gets
+# the name-brand (Lactaid) price. Lactose-free gallons are rare (and get almost no bulk discount),
+# so lactose-free is priced for half gallons and quarts only; gallon answers are shown a half gallon.
+LF_PREMIUM = 1.33
+LF_BRAND_FOR_ANY = "name"
+LF_SIZES = ["half_gallon", "quart"]
