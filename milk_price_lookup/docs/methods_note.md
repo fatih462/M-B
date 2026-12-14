@@ -25,10 +25,10 @@ The lookup chain is ZIP3 → area → product cell (size × type × fat × brand
 | | |
 |---|---|
 | Reference months built | Jan, Feb, Mar, Apr 2026 (pilot fielded Jan–Apr 2027) |
-| Product cells | gallon, half gallon × conventional, organic × whole, 2% × store brand, name brand (16 cells) |
+| Product cells | gallon, half gallon × conventional, organic × whole, 2% × store brand, name brand, unknown brand (24 cells) |
 | Areas | 30 AMS cities, 4 Census-region averages, 1 national average, 6 PA milk marketing areas |
 | ZIP3s | 891, covering the 50 states and DC |
-| Completeness | 57,088 required keys, 0 missing |
+| Completeness | 85,632 required keys, 0 missing |
 | Population on an AMS city price | 49.5% |
 | Population on a Census-region average | 48.6% (conventional), 49.8% (organic) |
 | Population on the PA minimum | 1.2% (conventional) |
@@ -146,13 +146,16 @@ The same ratio is applied to whole and 2% milk. The weekly report does not split
 
 - **No premium is added in 8 cities:** Chicago, Philadelphia, Kansas City, Pittsburgh, Hartford, Milwaukee, New Orleans and Minneapolis.
 - **Minneapolis confirms the rule:** AMS shows $4.45–4.92, which matches Kemps (name brand) shelf prices in the Racket check ($4.79–4.95), while Twin Cities store brands cost $2.16–3.99.
-- In these cities name-brand buyers see the plain AMS price, with no "name-brand" wording. Store-brand buyers there see a number that is probably a name-brand price, i.e. too high for them (see section 13).
+- **The adjustment works in both directions (decision agreed with the PI).**
+  - In these 8 cities, name-brand buyers see the AMS price as published, and store-brand buyers see AMS ÷ 1.30, worded as an estimate. Chicago in January 2026: store brand about $3.94, name brand $5.12.
+  - In the other 22 cities, store-brand buyers see the AMS price as published, and name-brand buyers see AMS × 1.30.
+- **"Don't know" always gets the AMS price as published** (brand key `any`), i.e. the price of the most common brand, with no adjustment.
 
-**Regional and national averages** are averages of the city name-brand prices (premium where applied, none in the 8 cities).
+**Regional and national averages** for store or name brand are averages of the adjusted city prices. For `any` they are averages of the published prices.
 
-**PA minimum + 30%** for name-brand buyers in PA marketing areas. The minimum is close to the store-brand price (Pittsburgh's AMS price is within 1–4% of it).
+**PA:** the minimum is treated as the store-brand price, since Pittsburgh's AMS price is within 1–4% of it. Store-brand and "don't know" buyers see the minimum; name-brand buyers see minimum × 1.30, worded as an estimate.
 
-**Organic: no premium.** None of the evidence covers organic milk, and the most common organic brand by shelf space is often a national brand.
+**Organic: no adjustment in either direction.** None of the evidence covers organic milk, and the most common organic brand by shelf space is often a national brand.
 
 **Wording.** "Based on U.S. Department of Agriculture (USDA) data and typical price differences between store brands and name brands, we estimate that the average price of a gallon of name-brand regular (non-organic) whole milk at large supermarket chains in the Atlanta area around January 2026 was about $4.02." The word "estimate" and the stated basis keep it truthful.
 
@@ -160,9 +163,9 @@ The same ratio is applied to whole and 2% milk. The weekly report does not split
 
 | Answer | Mapped to |
 |---|---|
-| Store brand | store |
-| Name brand | name (premium only for conventional milk) |
-| Don't know | store (the AMS number as published, the most common brand) |
+| Store brand | store (AMS; AMS ÷ 1.30 in the 8 cities) |
+| Name brand | name (AMS × 1.30; AMS as published in the 8 cities) |
+| Don't know, or brand not asked | any (AMS as published, never adjusted) |
 
 **Weaknesses.**
 
@@ -338,7 +341,7 @@ The store question (Q5a) is not used for pricing: no public data give past store
 6. **Revisions.** AMS republishes the current year's table monthly. Re-run before fielding and compare.
 7. **PA respondents see a different kind of number** (a legal minimum, not an average). It is close to AMS prices in Philadelphia and Pittsburgh, and the text is explicit about it.
 8. **Alaska and Hawaii** have no usable price. We recommend exclusion.
-9. **Name-brand premium** (section 6a). It is a single +30% based on a few comparisons. In the 8 cities where AMS already looks like a name-brand price, store-brand buyers see a number that is probably too high for them. A symmetric fix (showing them AMS ÷ 1.3) is possible but not implemented, because it would replace a published number with a constructed one.
+9. **Brand adjustment** (section 6a). It is a single ±30% based on a few comparisons. Which cities count as "already a name-brand price" rests on comparing AMS with BLS, which is itself noisy. Everyone who reports a brand opposite to what AMS priced sees a constructed estimate rather than a published number; the text says so.
 10. **ZIP3 boundaries** can straddle states and price markets. Each ZIP3 is assigned its majority-population state and a single centroid.
 
 ---

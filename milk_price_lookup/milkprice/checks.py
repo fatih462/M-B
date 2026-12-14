@@ -67,7 +67,7 @@ def city_outliers(prices, bls, cities):
     region_of = cities.set_index("city").region
     rows = []
     p = prices[(prices.area_kind == "AMS city") & (prices.type == "conventional") & (prices["size"] == "gallon")
-               & (prices.fat == "whole") & (prices.brand == "store")]
+               & (prices.fat == "whole") & (prices.brand == "any")]
     for r in p.itertuples():
         city = r.area_id[4:]
         reg = region_of[city]
@@ -109,7 +109,7 @@ def plausibility(prices, ratios, stability, pa):
     """Organic premium, whole vs 2%, size ratios vs PA regulated ratio and vs history."""
     stability = stability[stability.n_weeks >= 8]  # ignore half-years with only a few reports
     rows = []
-    c = prices[(prices.area_kind == "AMS city") & (prices.brand == "store")].set_index(["area_id", "ref_month", "size", "type", "fat"]).price_unrounded
+    c = prices[(prices.area_kind == "AMS city") & (prices.brand == "any")].set_index(["area_id", "ref_month", "size", "type", "fat"]).price_unrounded
     for (area, ref) in sorted({(a, r) for a, r, *_ in c.index}):
         for fat in P.FATS:
             conv = c[(area, ref, "gallon", "conventional", fat)]

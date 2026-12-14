@@ -65,11 +65,13 @@ TEST_CASES = [
     ("Atlanta, standard case (store brand)", "30303", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Store brand (e.g., Great Value, Kroger, Kirkland)")),
     ("Atlanta, name brand -> +30%", "30303", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
     ("Atlanta, name brand half gallon -> size ratio + premium", "30303", dict(size_ans="Half gallon (64 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
-    ("Chicago, name brand (AMS already above BLS -> no premium)", "60614", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Chicago, name brand (AMS already looks like name brand -> as published)", "60614", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
+    ("Chicago, store brand (AMS looks like name brand -> AMS / 1.30)", "60614", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Store brand (e.g., Great Value, Kroger, Kirkland)")),
+    ("Chicago, brand don't know -> AMS as published", "60614", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Do not know")),
     ("Los Angeles, name brand -> West average of city name-brand prices", "90012", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
     ("Harrisburg PA, name brand -> PA minimum + premium", "17101", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
     ("Boston, organic name brand (no premium for organic)", "02116", dict(size_ans="Half gallon (64 fluid oz)", type_ans="Organic", fat_ans="Whole", brand_ans="Name brand (e.g., a dairy's own brand)")),
-    ("Denver, brand don't know -> store", "80202", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="2% reduced fat", brand_ans="Do not know")),
+    ("Denver, brand don't know -> AMS as published", "80202", dict(size_ans="One gallon (128 fluid oz)", type_ans="Regular (not organic)", fat_ans="2% reduced fat", brand_ans="Do not know")),
     ("Atlanta, half gallon -> size ratio", "30303", dict(size_ans="Half gallon (64 fluid oz)", type_ans="Regular (not organic)", fat_ans="2% reduced fat")),
     ("NYC, quart organic 2%", "10001", dict(size_ans="Quart (32 fluid oz)", type_ans="Organic", fat_ans="2% reduced fat")),
     ("Cambridge MA, organic gallon -> size ratio", "02139", dict(size_ans="One gallon (128 fluid oz)", type_ans="Organic", fat_ans="Whole")),
@@ -123,7 +125,7 @@ BRAND_EVIDENCE = pd.DataFrame([
     dict(source="Store-brand share of milk sales: 72.9% (NielsenIQ, California 2006-2023); 62% unit share (CPG Scout)",
          store_brand="", name_brand="", premium="",
          url="https://ageconsearch.umn.edu/record/360962"),
-    dict(source="CHOSEN: +30% (midpoint of +23% to +41%), conventional milk only", store_brand="", name_brand="",
+    dict(source="CHOSEN: +30% (midpoint of +23% to +41%), conventional milk only, applied in both directions", store_brand="", name_brand="",
          premium=f"{C.BRAND_PREMIUM:+.0%}", url=""),
 ])
 
@@ -146,10 +148,12 @@ README = [
                        "and organic milk, source type, flags."),
     ("  areas", "list of area ids with their kind and members"),
     ("  prices", "area x reference month x size x type x fat x brand -> price, source label, display label (the treatment "
-                 "sentence). brand = store (the AMS 'most common brand' price) or name (store x 1.30, conventional only)."),
+                 "sentence). brand: any = AMS 'most common brand' price as published; store / name = adjusted by 1.30 where needed "
+                 "(conventional only; see brand_premium sheet)."),
     ("  answer_map", "survey answer -> product cell, and the disclosure note shown when we substitute."),
-    ("  brand_premium", "evidence for the +30% name-brand premium, and which AMS cities get no premium because their price "
-                        "is already above the BLS all-brand average (probably already a name-brand price)."),
+    ("  brand_premium", "evidence for the +30% name-brand premium, and which AMS cities look like name-brand prices "
+                        "(above the BLS all-brand average): there store brand = AMS / 1.30 and name brand = AMS; "
+                        "elsewhere store brand = AMS and name brand = AMS x 1.30. 'Don't know' always gets AMS as published."),
     ("  size_ratios", "ratios used to fill conventional half gallon and organic gallon, with the weekly data behind them; "
                       "ratio_stability: same ratio by half-year; ratio_weeks_used: which weekly reports entered each ratio."),
     ("  raw_ams", "AMS 3356 monthly city prices 2024-2026 (as downloaded). Conventional: $/gallon; organic: $/half gallon."),

@@ -12,7 +12,7 @@ import pandas as pd
 from . import prices as P
 
 DEFAULT = ("gallon", "conventional", "whole")
-DEFAULT_BRAND = "store"
+DEFAULT_BRAND = "any"  # published AMS price, no brand adjustment
 
 SIZE = {  # draft Q5b, verbatim
     "One gallon (128 fluid oz)": ("gallon", ""),
@@ -45,7 +45,7 @@ DRAFT_Q5C = {  # draft Q5c as it stands (single choice)
 BRAND = {  # proposed new question: store brand or name brand
     "Store brand (e.g., Great Value, Kroger, Kirkland)": "store",
     "Name brand (e.g., a dairy's own brand)": "name",
-    "Do not know": "store",
+    "Do not know": "any",
 }
 NON_BUYER_NOTE = "Here is the price of a gallon of regular whole milk."
 
@@ -82,7 +82,10 @@ def answer_map_table():
                          maps_to=f"{t} {f}" if t else "conventional whole gallon (overrides size)", note_shown=n))
     for k, v in BRAND.items():
         rows.append(dict(scheme="proposed", question="brand (proposed new question)", answer=k,
-                         maps_to=v + (" (premium only for conventional milk)" if v == "name" else ""), note_shown=""))
+                         maps_to={"store": "store (AMS / 1.30 in cities where AMS looks like a name-brand price)",
+                                  "name": "name (AMS x 1.30, except where AMS already looks like a name-brand price)",
+                                  "any": "any (AMS price as published, no adjustment)"}[v]
+                         + "; conventional milk only, organic is never adjusted", note_shown=""))
     rows.append(dict(scheme="both", question="does not buy milk (no question in draft)", answer="non-buyer",
                      maps_to="conventional whole gallon", note_shown=NON_BUYER_NOTE))
     return pd.DataFrame(rows)
