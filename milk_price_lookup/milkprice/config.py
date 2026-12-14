@@ -111,14 +111,12 @@ RATIO_WEEKS = 26
 WEEKLY_START = "2023-07-01"
 
 # ---------------------------------------------------------------- name-brand premium
-# Name-brand conventional milk = store-brand price x (1 + BRAND_PREMIUM[size]). Main evidence: the
+# Name-brand conventional milk = store-brand price x (1 + BRAND_PREMIUM[size]). Evidence: the
 # research team's 2021 purchase data (about 17,500 survey households, price per package before
-# coupons): name brand +35% at the mean for gallons (+40% at the median; same store and month:
-# +$1.16, about +39%), +32% for quarts. Half gallons show +63%, but that includes premium brands
-# (Lactaid, Horizon Organic) on the name-brand side; the plain-milk run is pending, so half gallons
-# use the gallon figure for now. Older public figures: +23% to +41% (methods note, section 6a).
-# Not applied to organic milk.
-BRAND_PREMIUM = {"gallon": 0.35, "half_gallon": 0.35, "quart": 0.35}
+# coupons, plain milk only: organic, lactose-free and similar removed), name brand / store brand at
+# the same store, same month, median: gallon 1.33, half gallon 1.40, quart 1.22. Older public
+# figures: +23% to +41% (methods note, section 6a). Not applied to organic milk.
+BRAND_PREMIUM = {"gallon": 0.33, "half_gallon": 0.40, "quart": 0.22}
 # AMS prices the 'most common brand (by shelf space)'. Where the AMS city price is already this
 # far above the BLS all-brand average, it is probably a name-brand price and no premium is added.
 # 1.05 = midpoint between the ratio expected for a store-brand price (~0.92) and a name-brand price (~1.19).
@@ -127,8 +125,8 @@ BRAND_SKIP_RATIO = 1.05
 # Quart = half gallon x QUART_PER_HALF (research team's rule: a quart costs about two thirds of a
 # half gallon, not half). No public quart series exists for AMS cities (AMS 3356 has gallons and
 # half gallons only; the weekly ad report has no quart milk rows). Support: the research team's 2021
-# purchase data, quart / half gallon at the same store, month and brand type, median 0.67 (store
-# brand) and 0.66 (name brand); PA Milk Board regulated minimums 0.62 on average (0.58-0.67).
+# purchase data (plain milk), quart / half gallon at the same store, month and brand type, median
+# 0.67 for store and name brand; PA Milk Board regulated minimums 0.62 on average (0.58-0.67).
 # PA areas use the PA quart minimum directly.
 QUART_PER_HALF = 2 / 3
 
@@ -164,3 +162,12 @@ WEEKLY_INDEX_URL = "https://esmis.nal.usda.gov/node/1908?page={page}"
 WEEKLY_BASE = "https://esmis.nal.usda.gov"
 WEEKLY_CURRENT_URL = "https://www.ams.usda.gov/mnreports/dybretail.pdf"
 USER_AGENT = "Mozilla/5.0 (research data download)"
+
+# 1% and skim milk = AMS 2% price x FAT_RATIO (AMS publishes whole and 2% only). Evidence: research
+# team's 2021 purchase data, plain milk, same store, month, size and brand type, medians relative to
+# 2%: 1% 0.98-1.00, skim 0.99 (store brand), skim 0.93 (name-brand gallon) and 0.96 (name-brand half
+# gallon). Ratios within 2% of 1 are set to 1. Quart uses the half-gallon value (no quart estimate).
+# Conventional milk only (the evidence excludes organic); 'any' brand uses 1.
+# PA areas use the PA 1% and skim minimums directly.
+FAT_RATIO = {("skim", "name", "gallon"): 0.93, ("skim", "name", "half_gallon"): 0.96,
+             ("skim", "name", "quart"): 0.96}

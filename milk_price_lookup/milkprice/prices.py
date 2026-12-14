@@ -8,7 +8,8 @@ from . import config as C
 
 SIZES = ["gallon", "half_gallon", "quart"]
 TYPES = ["conventional", "organic"]
-FATS = ["whole", "2pct"]
+FATS = ["whole", "2pct", "1pct", "skim"]
+AMS_FATS = ["whole", "2pct"]  # published by AMS; 1% and skim are derived from 2%
 CELLS = [(s, t, f) for t in TYPES for s in SIZES for f in FATS]
 BRANDS = ["store", "name", "any"]
 
@@ -42,7 +43,8 @@ def product_phrase(size, typ, fat, brand_word=None):
     t = {"conventional": "regular (non-organic)", "organic": "organic"}[typ]
     if brand_word:
         t = f"{brand_word} {t}"
-    f = {"whole": "whole milk", "2pct": "2% reduced-fat milk"}[fat]
+    f = {"whole": "whole milk", "2pct": "2% reduced-fat milk", "1pct": "1% low-fat milk",
+         "skim": "fat-free (skim) milk"}[fat]
     return f"{s} of {t} {f}"
 
 
@@ -187,6 +189,13 @@ def brand_factor(city_is_name_brand, brand, size):
     return 1.0 if city_is_name_brand else k
 
 
+def fat_ratio(typ, fat, brand, size):
+    """Multiplier on the 2% price for 1% and skim milk (1 for whole and 2%, which AMS publishes)."""
+    if fat in AMS_FATS or typ != "conventional":
+        return 1.0
+    return C.FAT_RATIO.get((fat, brand, size), 1.0)
+
+
 def build(ams_s, ratios, pa_s, cities, brand_tbl):
     """Return the `prices` table: area x ref_month x size x type x fat x brand."""
     R = ratios.set_index(["ref_month", "type"]).ratio
@@ -209,9 +218,11 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
     def emit(area_id, area_kind, area_name, ref, size, typ, fat, brand, raw, source, adjusted, factor_note,
              n_cities=None, members=None, months=None):
         mult = size_mult(ref, size, typ)
-        filled = mult != 1.0
+        fat_derived = fat not in AMS_FATS
+        filled = mult != 1.0 or fat_derived
         price = round(raw, 2)
-        src = source + (" + size ratio" if filled else "") + (" + brand adjustment" if adjusted else "")
+        src = (source + (" + size ratio" if mult != 1.0 else "") + (" + fat from 2%" if fat_derived else "")
+               + (" + brand adjustment" if adjusted else ""))
         prod = product_phrase(size, typ, fat, brand_word=f"{brand}-brand" if adjusted else None)
         mon = month_phrase(ref)
         if area_kind == "AMS city":
@@ -234,7 +245,8 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
             label = "USDA does not survey milk prices in your area. " + label
         rows.append(dict(area_id=area_id, area_kind=area_kind, area_name=area_name, ref_month=ref,
                          size=size, type=typ, fat=fat, brand=brand, price=price, price_unrounded=raw,
-                         source_label=src, size_ratio_used=mult if filled else None,
+                         source_label=src, size_ratio_used=mult if mult != 1.0 else None,
+                         fat_ratio_used=fat_ratio(typ, fat, brand, size) if fat_derived else None,
                          brand_adjustment=factor_note, n_cities_averaged=n_cities, cities_averaged=members,
                          months_used=months, display_label=label))
 
@@ -247,13 +259,15 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
         for size, typ, fat in CELLS:
             ams_size = "gallon" if typ == "conventional" else "half_gallon"
             mult = size_mult(ref, size, typ)
-            src = b[(b.type == typ) & (b.fat == fat) & (b["size"] == ams_size)].copy()
+            base_fat = fat if fat in AMS_FATS else "2pct"
+            src = b[(b.type == typ) & (b.fat == base_fat) & (b["size"] == ams_size)].copy()
             for brand in BRANDS:
+                fr = fat_ratio(typ, fat, brand, size)
                 if typ == "conventional":
                     src["f"] = src.city.map(lambda c: brand_factor(is_nb[c], brand, size))
                 else:
                     src["f"] = 1.0  # organic: no brand adjustment
-                src["p"] = src.price * src.f
+                src["p"] = src.price * src.f * fr
                 for r in src.itertuples():
                     emit(f"AMS:{r.city}", "AMS city", city_phrase(r.city), ref, size, typ, fat, brand,
                          r.p * mult, "AMS city", adjusted=abs(r.f - 1) > 1e-9, factor_note=note_for(r.f),
@@ -290,7 +304,7 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
                                  area_name=f"PA milk marketing area {r.pa_area} ({C.PA_AREAS[r.pa_area][0]})",
                                  ref_month=ref, size=r.size, type="conventional", fat=r.fat, brand=brand,
                                  price=round(raw, 2), price_unrounded=raw, source_label=src_l,
-                                 size_ratio_used=None, brand_adjustment=note,
+                                 size_ratio_used=None, fat_ratio_used=None, brand_adjustment=note,
                                  n_cities_averaged=None, cities_averaged=None, months_used=r.months_used,
                                  display_label=label))
     out = pd.DataFrame(rows)

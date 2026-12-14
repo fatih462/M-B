@@ -9,6 +9,7 @@ import re
 
 import pandas as pd
 
+from . import config as C
 from . import prices as P
 
 DEFAULT = ("gallon", "conventional", "whole")
@@ -32,8 +33,8 @@ TYPE = {  # proposed split of draft Q5c (type part)
 FAT = {  # proposed split of draft Q5c (fat part)
     "Whole": ("whole", ""),
     "2% reduced fat": ("2pct", ""),
-    "1% low fat": ("2pct", "Public price data are not available for 1% milk, so we show the price of 2% milk."),
-    "Fat-free (skim)": ("2pct", "Public price data are not available for fat-free milk, so we show the price of 2% milk."),
+    "1% low fat": ("1pct", ""),
+    "Fat-free (skim)": ("skim", ""),
     "Do not know": ("whole", ""),
 }
 DRAFT_Q5C = {  # draft Q5c as it stands (single choice)
@@ -80,10 +81,13 @@ def answer_map_table():
     for k, (t, f, n) in DRAFT_Q5C.items():
         rows.append(dict(scheme="draft_Q5c (if not changed)", question="Q5c as drafted (single choice)", answer=k,
                          maps_to=f"{t} {f}" if t else "conventional whole gallon (overrides size)", note_shown=n))
+    prem = ", ".join(f"{k} +{v:.0%}" for k, v in C.BRAND_PREMIUM.items())
     for k, v in BRAND.items():
         rows.append(dict(scheme="proposed", question="brand (proposed new question)", answer=k,
-                         maps_to={"store": "store (AMS / 1.30 in cities where AMS looks like a name-brand price)",
-                                  "name": "name (AMS x 1.30, except where AMS already looks like a name-brand price)",
+                         maps_to={"store": "store (AMS / (1 + premium) in cities where AMS looks like a name-brand price; "
+                                           f"premium by size: {prem})",
+                                  "name": "name (AMS x (1 + premium), except where AMS already looks like a name-brand "
+                                          f"price; premium by size: {prem})",
                                   "any": "any (AMS price as published, no adjustment)"}[v]
                          + "; conventional milk only, organic is never adjusted", note_shown=""))
     rows.append(dict(scheme="both", question="does not buy milk (no question in draft)", answer="non-buyer",

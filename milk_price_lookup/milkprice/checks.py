@@ -111,7 +111,7 @@ def plausibility(prices, ratios, stability, pa):
     rows = []
     c = prices[(prices.area_kind == "AMS city") & (prices.brand == "any")].set_index(["area_id", "ref_month", "size", "type", "fat"]).price_unrounded
     for (area, ref) in sorted({(a, r) for a, r, *_ in c.index}):
-        for fat in P.FATS:
+        for fat in P.AMS_FATS:
             conv = c[(area, ref, "gallon", "conventional", fat)]
             org_half = c[(area, ref, "half_gallon", "organic", fat)]
             prem = 2 * org_half / conv
@@ -125,6 +125,9 @@ def plausibility(prices, ratios, stability, pa):
     pa_r = pa[pa.fat.isin(["whole", "2pct"])].pivot_table(index=["month", "pa_area", "fat"], columns="size",
                                                           values="min_retail_price")
     pa_ratio = (pa_r.half_gallon / pa_r.gallon)
+    pa_fp = pa.pivot_table(index=["month", "pa_area", "size"], columns="fat", values="min_retail_price")
+    pa_f = {f: pa_fp[f] / pa_fp["2pct"] for f in ("whole", "1pct", "skim")}
+    ams_fat = out[out.check.str.startswith("conventional 2%")].value.rdiv(1)
     summ = pd.DataFrame([
         dict(item="conventional half gallon / gallon, ad-based ratio used (mean over ref months)",
              value=ratios[ratios.type == "conventional"].ratio.mean()),
@@ -141,6 +144,16 @@ def plausibility(prices, ratios, stability, pa):
         dict(item="  same: max", value=(pa_r.quart / pa_r.half_gallon).max()),
         dict(item="  team 2021 purchase data, same store/month/brand type, median: store brand 0.67, name brand 0.66",
              value=0.665),
+        dict(item="AMS conventional whole / 2% (gallon), smoothed city prices, all reference months: median", value=ams_fat.median()),
+        dict(item="  same: mean", value=ams_fat.mean()),
+        dict(item="  team 2021 purchase data, same store/month/size/brand type, whole / 2% median: 1.00-1.03", value=1.005),
+        dict(item="1% / 2% used: 1 (team data medians 0.98-1.00)", value=1.0),
+        dict(item="skim / 2% used: store brand and unknown brand 1 (team data 0.99); name brand: gallon",
+             value=C.FAT_RATIO[("skim", "name", "gallon")]),
+        dict(item="  name brand: half gallon and quart", value=C.FAT_RATIO[("skim", "name", "half_gallon")]),
+        dict(item="  PA Milk Board regulated minimum, 1% / 2% (all areas, sizes, months): mean", value=pa_f["1pct"].mean()),
+        dict(item="  PA Milk Board regulated minimum, skim / 2%: mean", value=pa_f["skim"].mean()),
+        dict(item="  PA Milk Board regulated minimum, whole / 2%: mean", value=pa_f["whole"].mean()),
         dict(item="organic gallon / half gallon, ad-based ratio used (mean over ref months)",
              value=ratios[ratios.type == "organic"].ratio.mean()),
         dict(item="  same ratio by half-year (>= 8 weeks): min", value=stability[stability.type == "organic"].ratio.min()),
