@@ -111,14 +111,26 @@ RATIO_WEEKS = 26
 WEEKLY_START = "2023-07-01"
 
 # ---------------------------------------------------------------- name-brand premium
-# Name-brand conventional milk = store-brand price x (1 + BRAND_PREMIUM). Evidence (methods note,
-# section 6a): same-store shelf gaps of +24% and +41% (Minneapolis, Oct 2025), +32% in scanner data
-# from 46 supermarkets (half gallons), +23% (Connecticut, 2003). Not applied to organic milk.
-BRAND_PREMIUM = 0.30
+# Name-brand conventional milk = store-brand price x (1 + BRAND_PREMIUM[size]). Main evidence: the
+# research team's 2021 purchase data (about 17,500 survey households, price per package before
+# coupons): name brand +35% at the mean for gallons (+40% at the median; same store and month:
+# +$1.16, about +39%), +32% for quarts. Half gallons show +63%, but that includes premium brands
+# (Lactaid, Horizon Organic) on the name-brand side; the plain-milk run is pending, so half gallons
+# use the gallon figure for now. Older public figures: +23% to +41% (methods note, section 6a).
+# Not applied to organic milk.
+BRAND_PREMIUM = {"gallon": 0.35, "half_gallon": 0.35, "quart": 0.35}
 # AMS prices the 'most common brand (by shelf space)'. Where the AMS city price is already this
 # far above the BLS all-brand average, it is probably a name-brand price and no premium is added.
 # 1.05 = midpoint between the ratio expected for a store-brand price (~0.92) and a name-brand price (~1.19).
 BRAND_SKIP_RATIO = 1.05
+
+# Quart = half gallon x QUART_PER_HALF (research team's rule: a quart costs about two thirds of a
+# half gallon, not half). No public quart series exists for AMS cities (AMS 3356 has gallons and
+# half gallons only; the weekly ad report has no quart milk rows). Support: the research team's 2021
+# purchase data, quart / half gallon at the same store, month and brand type, median 0.67 (store
+# brand) and 0.66 (name brand); PA Milk Board regulated minimums 0.62 on average (0.58-0.67).
+# PA areas use the PA quart minimum directly.
+QUART_PER_HALF = 2 / 3
 
 # ---------------------------------------------------------------- checks
 FLAG_AMS_VS_BLS = 0.25      # |city / BLS benchmark - 1| above this is flagged

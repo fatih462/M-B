@@ -6,7 +6,7 @@ import pandas as pd
 
 from . import config as C
 
-SIZES = ["gallon", "half_gallon"]
+SIZES = ["gallon", "half_gallon", "quart"]
 TYPES = ["conventional", "organic"]
 FATS = ["whole", "2pct"]
 CELLS = [(s, t, f) for t in TYPES for s in SIZES for f in FATS]
@@ -38,7 +38,7 @@ def window(ref, respect_break):
 
 
 def product_phrase(size, typ, fat, brand_word=None):
-    s = {"gallon": "a gallon", "half_gallon": "a half gallon"}[size]
+    s = {"gallon": "a gallon", "half_gallon": "a half gallon", "quart": "a quart"}[size]
     t = {"conventional": "regular (non-organic)", "organic": "organic"}[typ]
     if brand_word:
         t = f"{brand_word} {t}"
@@ -174,12 +174,12 @@ def brand_skip_cities(ams_s, bls, cities):
     return out
 
 
-def brand_factor(city_is_name_brand, brand):
+def brand_factor(city_is_name_brand, brand, size):
     """Multiplier on the published AMS price, for conventional milk.
     store: AMS is a store-brand price -> x1; AMS already a name-brand price -> / (1+premium)
     name:  AMS is a store-brand price -> x (1+premium); AMS already a name-brand price -> x1
     any:   published AMS price ('most common brand'), never adjusted."""
-    k = 1 + C.BRAND_PREMIUM
+    k = 1 + C.BRAND_PREMIUM[size]
     if brand == "any":
         return 1.0
     if brand == "store":
@@ -195,9 +195,21 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
     base = ams_s.dropna(subset=["price"])
     rows = []
 
+    def size_mult(ref, size, typ):
+        """Multiplier from the size AMS publishes for this type to the requested size.
+        conventional: AMS gallon -> half gallon = R, quart = R x QUART_PER_HALF
+        organic: AMS half gallon -> gallon = R, quart = QUART_PER_HALF"""
+        ams_size = "gallon" if typ == "conventional" else "half_gallon"
+        if size == ams_size:
+            return 1.0
+        if size == "quart":
+            return (R[(ref, typ)] if typ == "conventional" else 1.0) * C.QUART_PER_HALF
+        return R[(ref, typ)]
+
     def emit(area_id, area_kind, area_name, ref, size, typ, fat, brand, raw, source, adjusted, factor_note,
              n_cities=None, members=None, months=None):
-        filled = (typ == "conventional" and size == "half_gallon") or (typ == "organic" and size == "gallon")
+        mult = size_mult(ref, size, typ)
+        filled = mult != 1.0
         price = round(raw, 2)
         src = source + (" + size ratio" if filled else "") + (" + brand adjustment" if adjusted else "")
         prod = product_phrase(size, typ, fat, brand_word=f"{brand}-brand" if adjusted else None)
@@ -222,23 +234,23 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
             label = "USDA does not survey milk prices in your area. " + label
         rows.append(dict(area_id=area_id, area_kind=area_kind, area_name=area_name, ref_month=ref,
                          size=size, type=typ, fat=fat, brand=brand, price=price, price_unrounded=raw,
-                         source_label=src, size_ratio_used=R[(ref, typ)] if filled else None,
+                         source_label=src, size_ratio_used=mult if filled else None,
                          brand_adjustment=factor_note, n_cities_averaged=n_cities, cities_averaged=members,
                          months_used=months, display_label=label))
 
     def note_for(f):
-        return "none" if abs(f - 1) < 1e-9 else (f"x{f:.4f} (+{C.BRAND_PREMIUM:.0%})" if f > 1 else
-                                               f"x{f:.4f} (/ {1 + C.BRAND_PREMIUM:.2f})")
+        return "none" if abs(f - 1) < 1e-9 else (f"x{f:.4f} (+{f - 1:.0%})" if f > 1 else
+                                               f"x{f:.4f} (/ {1 / f:.2f})")
 
     for ref in C.REF_MONTHS:
         b = base[base.ref_month == ref]
         for size, typ, fat in CELLS:
             ams_size = "gallon" if typ == "conventional" else "half_gallon"
-            mult = 1.0 if size == ams_size else R[(ref, typ)]
+            mult = size_mult(ref, size, typ)
             src = b[(b.type == typ) & (b.fat == fat) & (b["size"] == ams_size)].copy()
             for brand in BRANDS:
                 if typ == "conventional":
-                    src["f"] = src.city.map(lambda c: brand_factor(is_nb[c], brand))
+                    src["f"] = src.city.map(lambda c: brand_factor(is_nb[c], brand, size))
                 else:
                     src["f"] = 1.0  # organic: no brand adjustment
                 src["p"] = src.price * src.f
@@ -261,12 +273,12 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
         for r in pa_s[pa_s.ref_month == ref].itertuples():
             for brand in BRANDS:
                 if brand == "name":
-                    raw = r.price * (1 + C.BRAND_PREMIUM)
+                    raw = r.price * (1 + C.BRAND_PREMIUM[r.size])
                     prod = product_phrase(r.size, "conventional", r.fat, brand_word="name-brand")
                     label = (f"Based on Pennsylvania Milk Board minimum prices and typical price differences between "
                              f"store brands and name brands, we estimate that {prod} cost about ${round(raw, 2):.2f} "
                              f"in {C.PA_AREA_PHRASE[r.pa_area]} around {month_phrase(ref)}.")
-                    src_l, note = "PA minimum + brand adjustment", note_for(1 + C.BRAND_PREMIUM)
+                    src_l, note = "PA minimum + brand adjustment", note_for(1 + C.BRAND_PREMIUM[r.size])
                 else:
                     raw = r.price
                     prod = product_phrase(r.size, "conventional", r.fat)

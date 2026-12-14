@@ -17,7 +17,7 @@ DEFAULT_BRAND = "any"  # published AMS price, no brand adjustment
 SIZE = {  # draft Q5b, verbatim
     "One gallon (128 fluid oz)": ("gallon", ""),
     "Half gallon (64 fluid oz)": ("half_gallon", ""),
-    "Quart (32 fluid oz)": ("half_gallon", "Public price data are not available for quarts, so we show the price of a half gallon."),
+    "Quart (32 fluid oz)": ("quart", ""),
     "A different size": ("half_gallon", "Public price data are not available for that size, so we show the price of a half gallon."),
     "Do not have a particular size in mind or do not remember": ("gallon", ""),
 }

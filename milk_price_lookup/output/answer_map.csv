@@ -1,7 +1,7 @@
 scheme,question,answer,maps_to,note_shown
 proposed,Q5b size (draft wording),One gallon (128 fluid oz),gallon,
 proposed,Q5b size (draft wording),Half gallon (64 fluid oz),half_gallon,
-proposed,Q5b size (draft wording),Quart (32 fluid oz),half_gallon,"Public price data are not available for quarts, so we show the price of a half gallon."
+proposed,Q5b size (draft wording),Quart (32 fluid oz),quart,
 proposed,Q5b size (draft wording),A different size,half_gallon,"Public price data are not available for that size, so we show the price of a half gallon."
 proposed,Q5b size (draft wording),Do not have a particular size in mind or do not remember,gallon,
 proposed,type (proposed split of Q5c),Regular (not organic),conventional,

@@ -23,7 +23,7 @@ python build.py
 python build.py --refresh
 ```
 
-All tunable choices are in `milkprice/config.py`: reference months, the distance threshold, the Pennsylvania in-state rule, flagged states, the size-ratio window, the name-brand premium (+30%) and its cut-off, and the check thresholds.
+All tunable choices are in `milkprice/config.py`: reference months, the distance threshold, the Pennsylvania in-state rule, flagged states, the size-ratio window, the name-brand premium (+35%, per size) and its cut-off, the quart / half-gallon ratio (2/3), and the check thresholds.
 
 ## Outputs
 
