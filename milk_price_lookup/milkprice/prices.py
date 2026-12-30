@@ -203,6 +203,7 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
     R = ratios.set_index(["ref_month", "type"]).ratio
     region_of = cities.set_index("city").region
     is_nb = {r.city: not r.premium_applied for r in brand_tbl.itertuples()}
+    low_outlier = {r.city for r in brand_tbl.itertuples() if r.ratio < C.SMALL_SIZE_OUTLIER_RATIO}
     base = ams_s.dropna(subset=["price"])
     rows = []
 
@@ -218,7 +219,7 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
         return R[(ref, typ)]
 
     def emit(area_id, area_kind, area_name, ref, size, typ, fat, brand, raw, source, adjusted, factor_note,
-             n_cities=None, members=None, months=None):
+             n_cities=None, members=None, months=None, basis=None):
         mult = size_mult(ref, size, typ)
         fat_derived = fat not in AMS_FATS
         filled = mult != 1.0 or fat_derived
@@ -243,6 +244,10 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
         else:
             label = (f"According to U.S. Department of Agriculture (USDA) data, the average price of "
                      f"{prod} {where} around {mon} was ${price:.2f}.")
+        if basis:  # small size in a low-outlier city: built from other cities in the region
+            label = label.replace("Based on U.S. Department of Agriculture (USDA) data",
+                                  f"Based on U.S. Department of Agriculture (USDA) data for {basis}", 1)
+            src = src.replace("AMS city", "AMS city (small size from other cities in region)", 1)
         if area_kind in ("AMS regional avg", "AMS national avg"):
             label = "USDA does not survey milk prices in your area. " + label
         rows.append(dict(area_id=area_id, area_kind=area_kind, area_name=area_name, ref_month=ref,
@@ -250,7 +255,7 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
                          source_label=src, size_ratio_used=mult if mult != 1.0 else None,
                          fat_ratio_used=fat_ratio(typ, fat, brand, size) if fat_derived else None,
                          brand_adjustment=factor_note, n_cities_averaged=n_cities, cities_averaged=members,
-                         months_used=months, display_label=label))
+                         months_used=months, small_size_basis=basis, display_label=label))
 
     def note_for(f):
         return "none" if abs(f - 1) < 1e-9 else (f"x{f:.4f} (+{f - 1:.0%})" if f > 1 else
@@ -270,18 +275,26 @@ def build(ams_s, ratios, pa_s, cities, brand_tbl):
                 else:
                     src["f"] = 1.0  # organic: no brand adjustment
                 src["p"] = src.price * src.f * fr
+                src["v"] = src.p * mult  # value shown for this cell
+                src["basis"] = None
+                if typ == "conventional" and size in ("half_gallon", "quart"):
+                    for i, r in src[src.city.isin(low_outlier)].iterrows():
+                        reg = region_of[r.city]
+                        peers = src[(src.city.map(region_of) == reg) & ~src.city.isin(low_outlier)]
+                        src.loc[i, "v"] = (peers.p * mult).mean()
+                        src.loc[i, "basis"] = f"the {len(peers)} other cities USDA surveys in {C.REGION_PHRASE[reg]}"
                 for r in src.itertuples():
                     emit(f"AMS:{r.city}", "AMS city", city_phrase(r.city), ref, size, typ, fat, brand,
-                         r.p * mult, "AMS city", adjusted=abs(r.f - 1) > 1e-9, factor_note=note_for(r.f),
-                         months=r.months_used)
+                         r.v, "AMS city", adjusted=abs(r.f - 1) > 1e-9, factor_note=note_for(r.f),
+                         months=r.months_used, basis=r.basis)
                 for reg in ["Northeast", "Midwest", "South", "West"]:
                     s_ = src[src.city.map(region_of) == reg]
                     adj = bool((abs(s_.f - 1) > 1e-9).any())
-                    emit(f"REG:{reg}", "AMS regional avg", reg, ref, size, typ, fat, brand, s_.p.mean() * mult,
+                    emit(f"REG:{reg}", "AMS regional avg", reg, ref, size, typ, fat, brand, s_.v.mean(),
                          "AMS regional avg", adjusted=adj, factor_note="per city" if adj else "none",
                          n_cities=len(s_), members="; ".join(s_.city))
                 adj = bool((abs(src.f - 1) > 1e-9).any())
-                emit("NAT:US", "AMS national avg", "United States", ref, size, typ, fat, brand, src.p.mean() * mult,
+                emit("NAT:US", "AMS national avg", "United States", ref, size, typ, fat, brand, src.v.mean(),
                      "AMS national avg", adjusted=adj, factor_note="per city" if adj else "none",
                      n_cities=len(src), members="; ".join(src.city))
         # PA minimum prices: conventional only. The minimum is treated as the store-brand price
@@ -345,7 +358,10 @@ def lactose_free_rows(out):
                          f"{C.REGION_PHRASE[r.area_name]}")
             else:
                 where = f"at large supermarket chains in the {int(r.n_cities_averaged)} U.S. cities USDA surveys"
-            label = (f"Based on U.S. Department of Agriculture (USDA) data and {basis}, we estimate that the average "
+            data = "U.S. Department of Agriculture (USDA) data"
+            if isinstance(base.get("small_size_basis"), str):
+                data += f" for {base.small_size_basis}"
+            label = (f"Based on {data} and {basis}, we estimate that the average "
                      f"price of {prod} {where} around {mon} was about ${price:.2f}.")
             if r.area_kind in ("AMS regional avg", "AMS national avg"):
                 label = "USDA does not survey milk prices in your area. " + label

@@ -183,3 +183,11 @@ FAT_RATIO = {("skim", "name", "gallon"): 0.93, ("skim", "name", "half_gallon"): 
 LF_PREMIUM = 1.33
 LF_BRAND_FOR_ANY = "name"
 LF_SIZES = ["half_gallon", "quart"]
+
+# Small sizes in low-outlier cities. Where a city's AMS conventional gallon is far below the BLS
+# all-brand average (AMS / BLS < SMALL_SIZE_OUTLIER_RATIO, averaged over the reference months), the
+# low gallon price looks like gallon-specific (loss-leader) pricing, and scaling it down by the size
+# ratios gives implausibly cheap small sizes (e.g. quarts under $1). In those cities, conventional
+# half gallons and quarts (and lactose-free, which is built on them) use the average of the same
+# cell in the other, non-outlier AMS cities of the same Census region. Gallons keep the city price.
+SMALL_SIZE_OUTLIER_RATIO = 0.70
